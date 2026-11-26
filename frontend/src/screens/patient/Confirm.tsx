@@ -56,6 +56,10 @@ export default function Confirm() {
     <Screen theme="azure">
       <BackHeader caption="Step 2 of 4 · Confirm" title="Is this right?" to="/scan" />
 
+      {scan.extractor === "stub" && (
+        <div className="banner red"><Mark char="!" bg="#FDE2E2" fg="#C62828" /><div><div className="t">Sample reader is on</div>
+          <div className="s">The AI is not connected, so this is the built-in sample label, not your photo. Add OPENAI_API_KEY to the backend and restart it.</div></div></div>
+      )}
       {!scan.is_medication_label && (
         <div className="banner amber"><Mark char="!" /><div><div className="t">This doesn't look like a medicine label</div>
           <div className="s">Try again with the printed pharmacy label facing the camera.</div></div></div>

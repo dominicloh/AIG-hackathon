@@ -1,0 +1,32 @@
+"""Settings, read from environment variables (and a local .env file in development).
+
+The OpenAI key is only ever read here, on the server. It is never sent to the browser.
+"""
+import os
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
+
+# "openai" uses the vision model; "stub" returns a fixed sample label (for offline development and tests).
+EXTRACTOR = os.getenv("EXTRACTOR", "openai" if OPENAI_API_KEY else "stub").lower()
+
+DB_PATH = os.getenv("DB_PATH", str(Path(__file__).resolve().parent.parent / "careloop.db"))
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+
+TZ = ZoneInfo(os.getenv("APP_TIMEZONE", "Asia/Singapore"))
+PHARMACY_OPEN_HOUR = int(os.getenv("PHARMACY_OPEN_HOUR", "9"))
+PHARMACY_CLOSE_HOUR = int(os.getenv("PHARMACY_CLOSE_HOUR", "18"))
+EMERGENCY_NUMBER = os.getenv("EMERGENCY_NUMBER", "995")
+
+# A dose counts as missed this many minutes after its scheduled time.
+MISSED_GRACE_MINUTES = int(os.getenv("MISSED_GRACE_MINUTES", "120"))
+# Alert the pharmacist when a patient misses at least this many doses in 7 days.
+MISSED_ALERT_THRESHOLD = int(os.getenv("MISSED_ALERT_THRESHOLD", "2"))
+
+MAX_UPLOAD_BYTES = 12 * 1024 * 1024

@@ -155,3 +155,17 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# ---- CareLoop additions ----
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+# Local database (demo data is re-created on start)
+backend/*.db
+# Secrets: never commit real keys
+.env
+.env.*
+!.env.example

@@ -1,0 +1,463 @@
+"""CareLoop API."""
+import json
+from contextlib import asynccontextmanager
+from datetime import timedelta
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from . import care, clock, config, db, explain, seed, teachback
+from .pipeline import extract, preprocess, validate
+
+@asynccontextmanager
+async def lifespan(_app):
+    seed.ensure_seeded()
+    yield
+
+
+app = FastAPI(title="CareLoop API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=config.ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+
+
+def _patient(pid: int) -> dict:
+    p = db.q1("SELECT * FROM patients WHERE id=?", (pid,))
+    if not p:
+        raise HTTPException(404, "patient not found")
+    return p
+
+
+def _pharmacist(pid: int) -> dict:
+    p = _patient(pid)
+    ph = db.q1("SELECT id, name, title FROM pharmacists WHERE id=?", (p["pharmacist_id"],))
+    return {**ph, "open": clock.pharmacy_open(), "open_hour": config.PHARMACY_OPEN_HOUR,
+            "close_hour": config.PHARMACY_CLOSE_HOUR}
+
+
+# ---------------- general ----------------
+@app.get("/api/health")
+def health():
+    return {"ok": True, "extractor": config.EXTRACTOR, "now": clock.iso()}
+
+
+@app.get("/api/config")
+def get_config():
+    return {"extractor": config.EXTRACTOR, "emergency_number": config.EMERGENCY_NUMBER,
+            "pharmacy_open": clock.pharmacy_open(), "open_hour": config.PHARMACY_OPEN_HOUR,
+            "close_hour": config.PHARMACY_CLOSE_HOUR, "languages": explain.LANGS, "now": clock.iso()}
+
+
+# ---------------- scan ----------------
+@app.post("/api/patients/{pid}/scan")
+async def scan(pid: int, image: UploadFile = File(...)):
+    _patient(pid)
+    data = await image.read()
+    if len(data) > config.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Photo is too large")
+    try:
+        prepared = preprocess.prepare(data)
+    except Exception:
+        raise HTTPException(400, "Could not open this photo. Please try again.")
+    try:
+        raw, extractor = extract.extract(prepared.jpeg)
+    except extract.ExtractError as e:
+        raise HTTPException(502, f"Could not read the label right now ({e}). Please try again.")
+    result = validate.check(raw)
+    with db.tx() as c:
+        cur = c.execute("INSERT INTO scans (patient_id, created_at, extractor, result_json, quality_json, thumb) "
+                        "VALUES (?,?,?,?,?,?)", (pid, clock.iso(), extractor, json.dumps(result),
+                                                 json.dumps(prepared.quality.as_dict()), prepared.thumb))
+        scan_id = cur.lastrowid
+    care.add_points(pid, "scan")
+    return {"scan_id": scan_id, "extractor": extractor, "quality": prepared.quality.as_dict(), **result,
+            "thumb_url": f"/api/scans/{scan_id}/thumb.jpg"}
+
+
+@app.get("/api/scans/{scan_id}/thumb.jpg")
+def scan_thumb(scan_id: int):
+    row = db.q1("SELECT thumb FROM scans WHERE id=?", (scan_id,))
+    if not row or not row["thumb"]:
+        raise HTTPException(404)
+    return Response(row["thumb"], media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
+class ConfirmBody(BaseModel):
+    drug_name: str
+    strength: str | None = None
+    dose_amount: str | None = None
+    route: str | None = None
+    frequency: str | None = None
+    timing: str | None = None
+    with_food: str | None = None
+    unclear: list[str] = []   # fields the patient could not confirm, e.g. ["frequency"]
+
+
+@app.post("/api/scans/{scan_id}/confirm")
+def confirm(scan_id: int, body: ConfirmBody):
+    s = db.q1("SELECT * FROM scans WHERE id=?", (scan_id,))
+    if not s:
+        raise HTTPException(404, "scan not found")
+    pid = s["patient_id"]
+    freq = validate.parse_frequency(body.frequency) if body.frequency else None
+    tslots = validate.parse_timing(body.timing)
+    slots, assumed = validate.derive_slots(freq, tslots)
+    if not slots and not (freq and freq.get("prn")):
+        slots, assumed = ["morning"], True
+    unclear = sorted(set(body.unclear + (["frequency"] if not body.frequency else [])))
+    if freq:
+        body.frequency = freq["label"]
+    with db.tx() as c:
+        # Scanning the same medicine again replaces the old entry instead of duplicating it.
+        old = c.execute("SELECT id FROM medications WHERE patient_id=? AND active=1 AND lower(drug_name)=lower(?)",
+                        (pid, body.drug_name)).fetchone()
+        start = clock.today().isoformat()
+        if old:
+            c.execute("UPDATE medications SET scan_id=?, strength=?, dose_amount=?, route=?, frequency=?, timing=?, "
+                      "with_food=?, slots_json=?, unclear_json=? WHERE id=?",
+                      (scan_id, body.strength, body.dose_amount, body.route, body.frequency, body.timing,
+                       body.with_food, json.dumps(slots), json.dumps(unclear), old["id"]))
+            med_id = old["id"]
+        else:
+            cur = c.execute(
+                "INSERT INTO medications (patient_id, scan_id, created_at, start_date, drug_name, strength, dose_amount, "
+                "route, frequency, timing, with_food, slots_json, unclear_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (pid, scan_id, clock.iso(), start, body.drug_name, body.strength, body.dose_amount, body.route,
+                 body.frequency, body.timing, body.with_food, json.dumps(slots), json.dumps(unclear)))
+            med_id = cur.lastrowid
+    if unclear:
+        names = {"frequency": "how often", "dose_amount": "how much", "timing": "when", "strength": "strength",
+                 "route": "how to take"}
+        what = ", ".join(names.get(u, u) for u in unclear)
+        care.create_alert(pid, "label", f"Label unclear: {what}", f"{body.drug_name}: patient could not confirm {what}.",
+                          ref_id=med_id)
+    return {"medication_id": med_id, "slots": slots, "slots_assumed": assumed, "unclear": unclear}
+
+
+# ---------------- patient: home, medicine, teach-back ----------------
+@app.get("/api/patients/{pid}/home")
+def home(pid: int):
+    p = _patient(pid)
+    unread = db.q1("SELECT COUNT(*) n FROM messages WHERE patient_id=? AND sender='pharmacist' AND seen_at IS NULL",
+                   (pid,))["n"]
+    last = db.q1("SELECT kind, text FROM messages WHERE patient_id=? AND sender='pharmacist' ORDER BY id DESC LIMIT 1",
+                 (pid,))
+    return {"patient": {"id": p["id"], "name": p["name"], "short_name": p["short_name"], "points": p["points"]},
+            "pharmacist": _pharmacist(pid), "unread": unread, "last_from_pharmacist": last,
+            **care.today_view(pid)}
+
+
+class DoseBody(BaseModel):
+    medication_id: int
+    slot: str
+
+
+@app.post("/api/patients/{pid}/doses")
+def take(pid: int, body: DoseBody):
+    med = care.get_med(body.medication_id)
+    if not med or med["patient_id"] != pid:
+        raise HTTPException(404, "medicine not found")
+    if not care.take_dose(body.medication_id, body.slot):
+        raise HTTPException(400, "no dose at that time")
+    return care.today_view(pid)
+
+
+@app.get("/api/patients/{pid}/medications")
+def meds(pid: int):
+    _patient(pid)
+    return care.active_meds(pid)
+
+
+def _med_or_404(mid: int) -> dict:
+    m = care.get_med(mid)
+    if not m:
+        raise HTTPException(404, "medicine not found")
+    return m
+
+
+@app.get("/api/medications/{mid}")
+def med(mid: int):
+    m = _med_or_404(mid)
+    slots = [{"slot": s, **validate.SLOTS[s]} for s in m["slots"]]
+    return {**m, "slot_details": slots, "thumb_url": f"/api/scans/{m['scan_id']}/thumb.jpg" if m["scan_id"] else None}
+
+
+@app.get("/api/medications/{mid}/explain")
+def med_explain(mid: int, lang: str = "en"):
+    return explain.explain(_med_or_404(mid), lang)
+
+
+@app.get("/api/medications/{mid}/quickcheck")
+def quickcheck_get(mid: int):
+    return {"questions": teachback.public(teachback.build(_med_or_404(mid)))}
+
+
+class QuickBody(BaseModel):
+    answers: dict[str, str]
+
+
+@app.post("/api/medications/{mid}/quickcheck")
+def quickcheck_post(mid: int, body: QuickBody):
+    m = _med_or_404(mid)
+    qs = teachback.build(m)
+    results = teachback.grade(qs, body.answers)
+    passed = all(r["result"] == "correct" for r in results)
+    with db.tx() as c:
+        cur = c.execute("INSERT INTO quickchecks (medication_id, created_at, results_json, passed) VALUES (?,?,?,?)",
+                        (mid, clock.iso(), json.dumps(results), int(passed)))
+        qc_id = cur.lastrowid
+    care.add_points(m["patient_id"], "quickcheck")
+    if not passed:
+        missed = [r for r in results if r["result"] != "correct"]
+        what = {"when": "when to take it", "how_much": "how much to take", "food": "food"}
+        detail = "; ".join(f"{what.get(r['id'], r['id'])}: {'not sure' if r['result'] == 'unsure' else 'wrong answer'}"
+                           for r in missed)
+        care.create_alert(m["patient_id"], "quickcheck", f"Quick check: unsure about {what.get(missed[0]['id'])}",
+                          f"{m['drug_name']}. {detail}", ref_id=qc_id)
+    return {"passed": passed, "results": results}
+
+
+@app.get("/api/patients/{pid}/rewards")
+def rewards(pid: int):
+    p = _patient(pid)
+    wk = care.week_view(pid)
+    streak = 0
+    for d in reversed(wk["days"]):
+        if d["is_today"] and d["expected"] == 0:
+            continue
+        if d["expected"] and d["missed"] == 0:
+            streak += 1
+        else:
+            break
+    nxt = (p["points"] // 100 + 1) * 100 if p["points"] % 100 else p["points"] + 100
+    return {"points": p["points"], "next_reward_at": nxt, "to_next": nxt - p["points"], "week": wk["days"],
+            "streak": streak, "earn": [{"label": "Scan a medicine", "points": care.POINTS["scan"], "icon": "camera"},
+                                       {"label": "Finish a quick check", "points": care.POINTS["quickcheck"], "icon": "check"},
+                                       {"label": "Ask for help", "points": care.POINTS["ask"], "icon": "question"},
+                                       {"label": "Take a dose", "points": care.POINTS["dose"], "icon": "pill"}]}
+
+
+# ---------------- messages ----------------
+def _message_out(m: dict, thread: list[dict]) -> dict:
+    out = {k: v for k, v in m.items() if k != "image"}
+    out["has_image"] = bool(m.get("image"))
+    if m["sender"] == "patient":
+        answered = any(x["sender"] == "pharmacist" and x["kind"] == "text" and x["id"] > m["id"] for x in thread)
+        out["status"] = "answered" if answered else ("seen" if m["seen_at"] else "sent")
+    return out
+
+
+def _thread(pid: int) -> list[dict]:
+    rows = db.q("SELECT * FROM messages WHERE patient_id=? ORDER BY id", (pid,))
+    return [_message_out(m, rows) for m in rows]
+
+
+@app.get("/api/patients/{pid}/messages")
+def messages(pid: int, mark_seen: bool = True):
+    _patient(pid)
+    if mark_seen:
+        with db.tx() as c:
+            c.execute("UPDATE messages SET seen_at=? WHERE patient_id=? AND sender='pharmacist' AND seen_at IS NULL",
+                      (clock.iso(), pid))
+    return {"pharmacist": _pharmacist(pid), "emergency_number": config.EMERGENCY_NUMBER, "messages": _thread(pid)}
+
+
+@app.post("/api/patients/{pid}/messages")
+async def send_message(pid: int, text: str = Form(""), topic: str = Form("other"), kind: str = Form("text"),
+                       image: UploadFile | None = File(None)):
+    _patient(pid)
+    if topic not in ("how_to_take", "unwell", "other"):
+        topic = "other"
+    img = None
+    if image is not None:
+        data = await image.read()
+        if data:
+            img = preprocess.to_jpeg(_small(data), 80)
+    text = text.strip()[:1000]
+    if not text and img is None:
+        raise HTTPException(400, "Message is empty")
+    after = not clock.pharmacy_open()
+    with db.tx() as c:
+        cur = c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at, image, after_hours) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (pid, "patient", kind, topic, text or "(photo)", clock.iso(), img,
+                                                     int(after)))
+        mid = cur.lastrowid
+    care.add_points(pid, "ask")
+    if topic == "unwell":
+        care.create_alert(pid, "unwell", "Feels unwell", text, ref_id=mid)
+    else:
+        care.create_alert(pid, "question", "Asked a question", text, ref_id=mid)
+    return {"id": mid, "after_hours": after, "messages": _thread(pid)}
+
+
+def _small(data: bytes):
+    im = preprocess.load(data)
+    im.thumbnail((800, 800))
+    return im
+
+
+@app.get("/api/messages/{mid}/image.jpg")
+def message_image(mid: int):
+    row = db.q1("SELECT image FROM messages WHERE id=?", (mid,))
+    if not row or not row["image"]:
+        raise HTTPException(404)
+    return Response(row["image"], media_type="image/jpeg")
+
+
+class CheckinAnswer(BaseModel):
+    answer: str  # "yes" or "not_yet"
+
+
+@app.post("/api/messages/{mid}/answer")
+def answer_checkin(mid: int, body: CheckinAnswer):
+    m = db.q1("SELECT * FROM messages WHERE id=? AND kind='checkin'", (mid,))
+    if not m:
+        raise HTTPException(404)
+    if body.answer not in ("yes", "not_yet"):
+        raise HTTPException(400)
+    with db.tx() as c:
+        c.execute("UPDATE messages SET answer=?, seen_at=COALESCE(seen_at, ?) WHERE id=?", (body.answer, clock.iso(), mid))
+    care.resolve_alerts(m["patient_id"], ["checkin"])
+    if body.answer == "not_yet":
+        care.create_alert(m["patient_id"], "checkin", "Check-in: has not taken it", "Answered 'Not yet' to your check-in.",
+                          ref_id=mid)
+    return {"messages": _thread(m["patient_id"])}
+
+
+# ---------------- staff ----------------
+@app.get("/api/staff/dashboard")
+def dashboard():
+    patients = db.q("SELECT id, name, short_name, phone FROM patients ORDER BY id")
+    for p in patients:
+        care.check_missed(p["id"])
+    alerts = care.open_alerts()
+    by_patient: dict[int, list] = {}
+    for a in alerts:
+        by_patient.setdefault(a["patient_id"], []).append(a)
+    attention, clear = [], []
+    for p in patients:
+        al = by_patient.get(p["id"])
+        if al:
+            top = al[0]
+            item = {**p, "alert": top, "alert_count": len(al)}
+            if top["kind"] == "missed":
+                item["week"] = care.week_view(p["id"])["days"]
+            attention.append(item)
+        else:
+            clear.append(p)
+    # Most urgent first; within the same priority, the oldest waiting first.
+    attention.sort(key=lambda x: (x["alert"]["priority"], x["alert"]["created_at"]))
+    return {"now": clock.iso(), "pharmacy_open": clock.pharmacy_open(), "attention": attention, "clear": clear,
+            "total": len(patients)}
+
+
+@app.get("/api/staff/patients/{pid}")
+def staff_patient(pid: int):
+    p = _patient(pid)
+    with db.tx() as c:
+        c.execute("UPDATE messages SET seen_at=? WHERE patient_id=? AND sender='patient' AND seen_at IS NULL",
+                  (clock.iso(), pid))
+    meds = care.active_meds(pid)
+    for m in meds:
+        m["thumb_url"] = f"/api/scans/{m['scan_id']}/thumb.jpg" if m["scan_id"] else None
+        qc = db.q1("SELECT * FROM quickchecks WHERE medication_id=? ORDER BY id DESC LIMIT 1", (m["id"],))
+        if qc:
+            res = json.loads(qc["results_json"])
+            m["quickcheck"] = {"passed": bool(qc["passed"]), "correct": sum(r["result"] == "correct" for r in res),
+                               "total": len(res), "at": qc["created_at"], "results": res}
+    alerts = care.open_alerts(pid)
+    return {"patient": {k: p[k] for k in ("id", "name", "short_name", "phone", "share_adherence")},
+            "alerts": alerts, "medications": meds, "week": care.week_view(pid), "messages": _thread(pid),
+            "templates": reply_templates(alerts, meds)}
+
+
+def reply_templates(alerts: list[dict], meds: list[dict]) -> list[str]:
+    m = meds[0] if meds else None
+    instr = ""
+    if m:
+        when = explain.when_text(m, "en")
+        instr = f"Take {explain.dose_text(m['dose_amount'], 'en')} of {m['drug_name']} {when}.".replace("  ", " ")
+    kinds = {a["kind"] for a in alerts}
+    t = []
+    if "unwell" in kinds:
+        t += ["Please call the pharmacy now so we can talk it through.",
+              f"If you feel very unwell, call {config.EMERGENCY_NUMBER} now."]
+    if "missed" in kinds or "checkin" in kinds:
+        t += ["I noticed some missed doses. Is anything making it hard to take?",
+              "Would a reminder at a different time help?"]
+    if "label" in kinds and m:
+        t += [f"{m['drug_name']}: take it once a day. I've updated your schedule."]
+    if instr:
+        t.append(instr)
+    t += ["Please come to the pharmacy so we can check together.", "Yes, that's right. Keep going!"]
+    seen, out = set(), []
+    for x in t:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out[:5]
+
+
+class ReplyBody(BaseModel):
+    text: str
+
+
+@app.post("/api/staff/patients/{pid}/reply")
+def staff_reply(pid: int, body: ReplyBody):
+    _patient(pid)
+    text = body.text.strip()[:1000]
+    if not text:
+        raise HTTPException(400, "empty reply")
+    with db.tx() as c:
+        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at) VALUES (?,?,?,?,?,?)",
+                  (pid, "pharmacist", "text", None, text, clock.iso()))
+    care.resolve_alerts(pid, ["question", "unwell", "label", "quickcheck"])
+    return staff_patient(pid)
+
+
+class CheckinBody(BaseModel):
+    text: str = "Did you take your medicine last night?"
+
+
+@app.post("/api/staff/patients/{pid}/checkin")
+def staff_checkin(pid: int, body: CheckinBody):
+    _patient(pid)
+    with db.tx() as c:
+        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at) VALUES (?,?,?,?,?,?)",
+                  (pid, "pharmacist", "checkin", None, body.text.strip()[:300], clock.iso()))
+    care.resolve_alerts(pid, ["missed"])
+    return staff_patient(pid)
+
+
+@app.post("/api/staff/alerts/{aid}/resolve")
+def staff_resolve(aid: int):
+    a = db.q1("SELECT patient_id FROM alerts WHERE id=?", (aid,))
+    if not a:
+        raise HTTPException(404)
+    care.resolve_alerts(a["patient_id"], alert_id=aid)
+    return staff_patient(a["patient_id"])
+
+
+# ---------------- demo controls ----------------
+@app.post("/api/demo/advance")
+def demo_advance(minutes: int = 24 * 60):
+    """Move the app clock forward. Default +1 day: tonight's dose, if not taken, becomes missed."""
+    db.set_setting("clock_offset_minutes", clock.offset_minutes() + max(1, min(minutes, 7 * 24 * 60)))
+    for p in db.q("SELECT id FROM patients"):
+        care.check_missed(p["id"])
+    return {"now": clock.iso(), "offset_minutes": clock.offset_minutes()}
+
+
+@app.post("/api/demo/set-time")
+def demo_set_time(hour: int, minute: int = 0):
+    """Jump the clock to a time of day today, e.g. 21:30 so the bedtime dose shows as due now."""
+    real = clock.now() - timedelta(minutes=clock.offset_minutes())
+    target = clock.now().replace(hour=hour % 24, minute=minute % 60, second=0, microsecond=0)
+    db.set_setting("clock_offset_minutes", int((target - real).total_seconds() // 60))
+    return {"now": clock.iso(), "offset_minutes": clock.offset_minutes()}
+
+
+@app.post("/api/demo/reset")
+def demo_reset():
+    seed.seed()
+    return {"ok": True, "now": clock.iso()}

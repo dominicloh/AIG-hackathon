@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { get, PATIENT_ID, Rewards as R } from "../../api";
+import { Camera, Check, Mark, Pill, Star } from "../../components/Icons";
+import { BackHeader, Screen } from "../../components/Layout";
+
+export default function Rewards() {
+  const [r, setR] = useState<R | null>(null);
+  useEffect(() => { get<R>(`/api/patients/${PATIENT_ID}/rewards`).then(setR); }, []);
+  const pct = r ? 1 - r.to_next / 100 : 0;
+  const C = 2 * Math.PI * 36;
+  return (
+    <Screen theme="gold">
+      <BackHeader caption="Rewards" title="Rewards" />
+      <section className="hero">
+        <div className="row">
+          <div className="grow">
+            <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1 }}>{r?.points ?? "…"}</div>
+            <div className="sub" style={{ color: "#FFF1D6" }}>points</div>
+            <div style={{ fontWeight: 700, marginTop: 8 }}>{r ? `${r.to_next} to your next reward` : ""}</div>
+          </div>
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle cx="46" cy="46" r="36" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="10" />
+            <circle cx="46" cy="46" r="36" fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round"
+              strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 46 46)" />
+            <g transform="translate(36 36)"><Star size={20} color="#fff" /></g>
+          </svg>
+        </div>
+      </section>
+
+      <div className="section-title">This week <small>{r?.streak ? `${r.streak} days in a row` : ""}</small></div>
+      <div className="card week">
+        {r?.week.map((d) => {
+          const state = d.expected === 0 ? "" : d.missed ? "missed" : d.taken ? "taken" : "";
+          return (
+            <div className="d" key={d.date}>
+              <span className={`c ${state}`}>{state === "taken" && <Check size={32} color="#111" />}{state === "missed" && "–"}</span>
+              {d.weekday}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="section-title">Earn points</div>
+      {r?.earn.map((e) => (
+        <div className="card row" key={e.label}>
+          <span className="icon-circle">
+            {e.icon === "camera" ? <Camera color="#111" /> : e.icon === "check" ? <Check size={26} color="#111" /> : e.icon === "pill" ? <Pill size={34} /> : <Mark char="?" size={40} bg="#ECECEF" fg="#111" />}
+          </span>
+          <span className="grow t" style={{ fontSize: 17 }}>{e.label}</span>
+          <b style={{ fontSize: 19 }}>+{e.points}</b>
+        </div>
+      ))}
+      <p className="note">Points are for doing the check, not for getting it right.</p>
+    </Screen>
+  );
+}

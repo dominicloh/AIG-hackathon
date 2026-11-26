@@ -1,0 +1,5 @@
+{
+  "atenolol-bedtime.jpg": {"drug_name": "Atenolol", "strength": "100 mg", "dose_amount": "1 tablet", "frequency": null, "timing": "Before bedtime"},
+  "metformin-twice-daily.jpg": {"drug_name": "Metformin", "strength": "500 mg", "dose_amount": "1 tablet", "frequency": "Twice a day", "timing": "After meals"},
+  "paracetamol-prn.jpg": {"drug_name": "Paracetamol", "strength": "500 mg", "dose_amount": "2 tablets", "frequency": "Every 6 hours", "timing": null}
+}

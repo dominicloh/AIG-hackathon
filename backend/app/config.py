@@ -9,9 +9,14 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
-load_dotenv(ENV_FILE)
+# Note whether a key was already set on the computer (e.g. by another project) before reading .env.
+_SYSTEM_KEY = bool(os.environ.get("OPENAI_API_KEY"))
+# override=True: the key in backend/.env wins over any older key set system-wide.
+load_dotenv(ENV_FILE, override=True)
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip().strip('"').strip("'")
+KEY_SOURCE = ".env" if ENV_FILE.exists() and "OPENAI_API_KEY" in ENV_FILE.read_text(encoding="utf-8", errors="ignore") else (
+    "system" if _SYSTEM_KEY else "none")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 
 # "openai" uses the vision model; "stub" returns a fixed sample label (for offline development and tests).

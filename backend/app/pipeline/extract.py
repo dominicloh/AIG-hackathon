@@ -101,8 +101,15 @@ def extract_openai(jpeg: bytes) -> dict:
     except httpx.HTTPError as e:
         raise ExtractError(f"could not reach the model: {e.__class__.__name__}") from e
     if r.status_code != 200:
-        # Do not echo the response body: it can contain request details.
-        raise ExtractError(f"model returned HTTP {r.status_code}")
+        # Only pass on OpenAI's short error code (e.g. invalid_api_key), never the full body.
+        code = ""
+        try:
+            code = (r.json().get("error") or {}).get("code") or (r.json().get("error") or {}).get("type") or ""
+        except ValueError:
+            pass
+        hint = {"invalid_api_key": "the key is not valid", "insufficient_quota": "no credit left on the OpenAI account",
+                "model_not_found": "this key cannot use the model", "rate_limit_exceeded": "too many requests, wait a moment"}
+        raise ExtractError(f"model returned HTTP {r.status_code}" + (f": {hint.get(code, code)}" if code else ""))
     msg = r.json()["choices"][0]["message"]
     if msg.get("refusal"):
         raise ExtractError("model refused to read the image")

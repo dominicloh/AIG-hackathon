@@ -41,7 +41,9 @@ def health():
     # Safe to show: whether a key is set, never the key itself.
     return {"ok": True, "extractor": config.EXTRACTOR, "now": clock.iso(),
             "env_file_found": config.ENV_FILE.exists(), "openai_key_set": bool(config.OPENAI_API_KEY),
-            "openai_key_looks_valid": config.OPENAI_API_KEY.startswith("sk-")}
+            "openai_key_looks_valid": config.OPENAI_API_KEY.startswith("sk-"),
+            "openai_key_source": config.KEY_SOURCE, "system_key_also_set": config._SYSTEM_KEY,
+            "openai_key_length": len(config.OPENAI_API_KEY)}
 
 
 @app.get("/api/config")

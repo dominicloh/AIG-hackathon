@@ -38,7 +38,10 @@ def _pharmacist(pid: int) -> dict:
 # ---------------- general ----------------
 @app.get("/api/health")
 def health():
-    return {"ok": True, "extractor": config.EXTRACTOR, "now": clock.iso()}
+    # Safe to show: whether a key is set, never the key itself.
+    return {"ok": True, "extractor": config.EXTRACTOR, "now": clock.iso(),
+            "env_file_found": config.ENV_FILE.exists(), "openai_key_set": bool(config.OPENAI_API_KEY),
+            "openai_key_looks_valid": config.OPENAI_API_KEY.startswith("sk-")}
 
 
 @app.get("/api/config")

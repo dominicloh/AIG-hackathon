@@ -8,13 +8,15 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(ENV_FILE)
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 
 # "openai" uses the vision model; "stub" returns a fixed sample label (for offline development and tests).
-EXTRACTOR = os.getenv("EXTRACTOR", "openai" if OPENAI_API_KEY else "stub").lower()
+# An empty EXTRACTOR= line (as in .env.example) counts as "not set".
+EXTRACTOR = (os.getenv("EXTRACTOR", "").strip().lower() or ("openai" if OPENAI_API_KEY else "stub"))
 
 DB_PATH = os.getenv("DB_PATH", str(Path(__file__).resolve().parent.parent / "dosely.db"))
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]

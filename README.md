@@ -1,12 +1,11 @@
-# CareLoop
+# Dosely
 
 AI medication label companion with pharmacist teach-back. Built for the NUS AI For Good Hackathon 2026/27.
 
 > **Others explain the medicine. We confirm the patient understood, and tell the care team when they didn't.**
 
-A patient scans the label on their medicine. CareLoop reads it, asks them to confirm it, explains it simply in English, 中文, Melayu or தமிழ், then asks two quick questions to check they understood (teach-back). Wrong or unsure answers, unclear labels, missed doses and questions go to their pharmacist, who replies in the app.
+A patient scans the label on their medicine. Dosely reads it, asks them to confirm it, explains it simply in English, 中文, Melayu or தமிழ், then asks two quick questions to check they understood (teach-back). Wrong or unsure answers, unclear labels, missed doses and questions go to their pharmacist, who replies in the app.
 
-`CareLoop` is a working name.
 
 ## What's in the prototype
 

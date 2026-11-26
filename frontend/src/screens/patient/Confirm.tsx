@@ -18,7 +18,7 @@ const CHOICES: Record<Key, { title: string; options: string[] }> = {
 export default function Confirm() {
   const nav = useNavigate();
   const scan = useMemo<ScanResult | null>(() => {
-    try { return JSON.parse(sessionStorage.getItem("careloop.scan") || "null"); } catch { return null; }
+    try { return JSON.parse(sessionStorage.getItem("dosely.scan") || "null"); } catch { return null; }
   }, []);
   const [edits, setEdits] = useState<Partial<Record<Key | "drug_name", string>>>({});
   const [editing, setEditing] = useState<Key | "drug_name" | null>(null);
@@ -39,7 +39,7 @@ export default function Confirm() {
         drug_name: val("drug_name"), strength: f.strength.value, dose_amount: val("dose_amount"), route: val("route"),
         frequency: val("frequency"), timing: val("timing"), with_food: f.with_food.value, unclear,
       });
-      sessionStorage.removeItem("careloop.scan");
+      sessionStorage.removeItem("dosely.scan");
       nav(`/med/${r.medication_id}?flow=1`, { replace: true });
     } catch (e) {
       setError((e as Error).message);

@@ -15,19 +15,19 @@ export default function Medicine() {
   const nav = useNavigate();
   const [med, setMed] = useState<Medication | null>(null);
   const [ex, setEx] = useState<Explain | null>(null);
-  const [lang, setLang] = useState(() => localStorage.getItem("careloop.lang") || "en");
-  const [remind, setRemind] = useState(() => localStorage.getItem(`careloop.remind.${id}`) !== "off");
+  const [lang, setLang] = useState(() => localStorage.getItem("dosely.lang") || "en");
+  const [remind, setRemind] = useState(() => localStorage.getItem(`dosely.remind.${id}`) !== "off");
 
   useEffect(() => { get<Medication>(`/api/medications/${id}`).then(setMed); }, [id]);
   useEffect(() => {
-    localStorage.setItem("careloop.lang", lang);
+    localStorage.setItem("dosely.lang", lang);
     get<Explain>(`/api/medications/${id}/explain?lang=${lang}`).then(setEx);
   }, [id, lang]);
 
   function toggleRemind() {
     const on = !remind;
     setRemind(on);
-    localStorage.setItem(`careloop.remind.${id}`, on ? "on" : "off");
+    localStorage.setItem(`dosely.remind.${id}`, on ? "on" : "off");
     if (on && "Notification" in window && Notification.permission === "default") Notification.requestPermission();
   }
 

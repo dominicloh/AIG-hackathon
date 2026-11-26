@@ -1,6 +1,6 @@
 // Minimal service worker so the app can be installed to the home screen.
 // It caches the app shell only. API calls always go to the network.
-const CACHE = "careloop-v1";
+const CACHE = "dosely-v1";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener("fetch", (e) => {

@@ -88,7 +88,7 @@ export default function Scan() {
     form.append("image", blob, "label.jpg");
     try {
       const r = await postForm<ScanResult>(`/api/patients/${PATIENT_ID}/scan`, form);
-      sessionStorage.setItem("careloop.scan", JSON.stringify(r));
+      sessionStorage.setItem("dosely.scan", JSON.stringify(r));
       nav("/scan/confirm");
     } catch (e) {
       setError((e as Error).message);

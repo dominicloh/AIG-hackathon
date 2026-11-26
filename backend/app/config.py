@@ -16,7 +16,7 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 # "openai" uses the vision model; "stub" returns a fixed sample label (for offline development and tests).
 EXTRACTOR = os.getenv("EXTRACTOR", "openai" if OPENAI_API_KEY else "stub").lower()
 
-DB_PATH = os.getenv("DB_PATH", str(Path(__file__).resolve().parent.parent / "careloop.db"))
+DB_PATH = os.getenv("DB_PATH", str(Path(__file__).resolve().parent.parent / "dosely.db"))
 ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 
 TZ = ZoneInfo(os.getenv("APP_TIMEZONE", "Asia/Singapore"))

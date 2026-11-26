@@ -1,13 +1,13 @@
-// Talks to the CareLoop backend. In development Vite forwards /api to localhost:8000.
-// In production set VITE_API_URL (on Vercel) to the backend address, e.g. https://careloop-api.onrender.com
+// Talks to the Dosely backend. In development Vite forwards /api to localhost:8000.
+// In production set VITE_API_URL (on Vercel) to the backend address, e.g. https://dosely-api.onrender.com
 export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
 // The demo has one patient on the phone (Mary). Change with ?patient=2 once, it is remembered.
 function readPatientId(): number {
   try {
     const fromUrl = new URLSearchParams(location.search).get("patient");
-    if (fromUrl) localStorage.setItem("careloop.patient", fromUrl);
-    return Number(localStorage.getItem("careloop.patient") || 1);
+    if (fromUrl) localStorage.setItem("dosely.patient", fromUrl);
+    return Number(localStorage.getItem("dosely.patient") || 1);
   } catch {
     return 1;
   }

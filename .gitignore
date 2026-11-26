@@ -156,7 +156,7 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
-# ---- CareLoop additions ----
+# ---- Dosely additions ----
 # Python
 __pycache__/
 *.py[cod]

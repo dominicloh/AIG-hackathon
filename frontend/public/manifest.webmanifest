@@ -1,6 +1,6 @@
 {
-  "name": "CareLoop",
-  "short_name": "CareLoop",
+  "name": "Dosely",
+  "short_name": "Dosely",
   "description": "Scan a medicine label, understand it, and check in with your pharmacist.",
   "start_url": "/",
   "display": "standalone",

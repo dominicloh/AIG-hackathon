@@ -1,4 +1,4 @@
-"""CareLoop API."""
+"""Dosely API."""
 import json
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -17,7 +17,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="CareLoop API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Dosely API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=config.ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 

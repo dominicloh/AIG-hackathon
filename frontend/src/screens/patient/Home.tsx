@@ -31,8 +31,8 @@ export default function Home() {
 
   return (
     <Screen theme="navy" nav>
-      <LogoHeader title="CareLoop" points={data?.patient.points} unread={data?.unread} />
-      {err && <div className="error">Can't reach CareLoop right now. {err}</div>}
+      <LogoHeader title="Dosely" points={data?.patient.points} unread={data?.unread} />
+      {err && <div className="error">Can't reach Dosely right now. {err}</div>}
       {data && <DoseHero data={data} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
 
       {data && data.timeline.length > 0 && (

@@ -38,7 +38,7 @@ export default function Medicine() {
       <BackHeader caption={flow ? "Step 3 of 4 · Learn" : "Your medicine"} title={med?.drug_name ?? "Your medicine"} to={flow ? undefined : "/"} />
       <div className="pills" role="tablist">
         {LANGS.map(([k, label]) => (
-          <button key={k} className={`pill ${lang === k ? "on" : ""}`} onClick={() => setLang(k)} lang={k}>{label}</button>
+          <button key={k} className={`pill ${lang === k ? "on" : ""}`} onClick={() => setLang(k)} lang={k} aria-pressed={lang === k}>{label}</button>
         ))}
       </div>
 
@@ -48,7 +48,7 @@ export default function Medicine() {
           <h2>{med ? `${med.drug_name} ${med.strength ?? ""}` : "…"}</h2>
         </div>
         {ex && (
-          <div lang={ex.lang} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div key={ex.lang} lang={ex.lang} className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 170 }}>
             <p style={{ opacity: 0.9 }}>{ex.purpose}</p>
             <p style={{ fontWeight: 800, fontSize: 20 }}>{ex.instruction}</p>
             {ex.lines.slice(2).map((l) => <p key={l} style={{ opacity: 0.9 }}>{l}</p>)}

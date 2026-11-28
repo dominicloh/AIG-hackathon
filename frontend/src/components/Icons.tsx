@@ -202,3 +202,10 @@ export function SlotIcon({ slot, size = 26, color }: { slot: string; size?: numb
   if (slot === "evening") return <Sunset size={size} color={color} />;
   return <Moon size={size} color={color ?? "#111"} />;
 }
+
+export const Cross = ({ size = 24, color = "#D92D20", tick = "#fff" }: P & { tick?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+    <circle cx="12" cy="12" r="12" fill={color} />
+    <path d="M8 8 L16 16 M16 8 L8 16" stroke={tick} strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+);

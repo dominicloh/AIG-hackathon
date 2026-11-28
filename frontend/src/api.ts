@@ -63,7 +63,7 @@ export interface Pharmacist { id: number; name: string; title: string; open: boo
 export interface Home {
   patient: { id: number; name: string; short_name: string; points: number };
   pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string } | null;
-  now: string; timeline: TimelineEntry[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
+  now: string; date: string; timeline: TimelineEntry[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
 }
 export interface Medication {
   id: number; patient_id: number; scan_id: number | null; drug_name: string; strength: string | null;

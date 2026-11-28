@@ -5,6 +5,38 @@ import { Check, Chat, Chevron, Pill, SlotIcon } from "../../components/Icons";
 import { LogoHeader, Nav, Screen, usePoll, useToast } from "../../components/Layout";
 import { time12 } from "../../util";
 
+const SLOT_WORD: Record<string, string> = { morning: "morning", noon: "afternoon", evening: "evening", night: "bedtime" };
+
+interface Group { slot: string; label: string; time: string; entries: TimelineEntry[]; state: "taken" | "missed" | "due" | "upcoming" | "mixed" }
+
+/** Doses grouped by time of day, in order. */
+function groupBySlot(timeline: TimelineEntry[]): Group[] {
+  const map = new Map<string, Group>();
+  for (const e of timeline) {
+    const g = map.get(e.slot) ?? { slot: e.slot, label: e.slot_label, time: e.time, entries: [], state: "upcoming" as const };
+    g.entries.push(e);
+    map.set(e.slot, g);
+  }
+  return [...map.values()].map((g) => {
+    const s = new Set(g.entries.map((e) => e.status));
+    const state = s.has("due") ? "due" : s.size === 1 ? ([...s][0] as Group["state"]) : s.has("upcoming") ? "upcoming" : "mixed";
+    return { ...g, state };
+  });
+}
+
+/** Minutes from the server's "now" to a dose time today. Uses Singapore time, like the backend. */
+function minutesUntil(date: string, hhmm: string, nowIso: string) {
+  return Math.round((new Date(`${date}T${hhmm}:00+08:00`).getTime() - new Date(nowIso).getTime()) / 60000);
+}
+
+function countdownText(min: number) {
+  const a = Math.abs(min);
+  const t = a >= 60 ? `${Math.floor(a / 60)} hr${a % 60 ? ` ${a % 60} min` : ""}` : `${a} min`;
+  if (min > 0) return `in ${t}`;
+  if (min > -15) return "Now";
+  return `${t} late`;
+}
+
 export default function Home() {
   const [data, setData] = useState<HomeData | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -16,12 +48,12 @@ export default function Home() {
     get<HomeData>(`/api/patients/${PATIENT_ID}/home`).then((d) => { setData(d); setErr(null); }).catch((e) => setErr(e.message));
   }, 8000);
 
-  async function took(e: TimelineEntry) {
+  async function took(entries: TimelineEntry[]) {
     setBusy(true);
     try {
-      await post(`/api/patients/${PATIENT_ID}/doses`, { medication_id: e.medication_id, slot: e.slot });
+      for (const e of entries) await post(`/api/patients/${PATIENT_ID}/doses`, { medication_id: e.medication_id, slot: e.slot });
       setData(await get<HomeData>(`/api/patients/${PATIENT_ID}/home`));
-      show("Well done! +2 points");
+      show(`Well done! +${2 * entries.length} points`);
     } catch (x) {
       show((x as Error).message);
     } finally {
@@ -29,33 +61,18 @@ export default function Home() {
     }
   }
 
+  const groups = data ? groupBySlot(data.timeline) : [];
   return (
     <Screen theme="navy" nav>
       <LogoHeader title="Dosely" points={data?.patient.points} unread={data?.unread} />
       {err && <div className="error">Can't reach Dosely right now. {err}</div>}
-      {data && <DoseHero data={data} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
+      {data && <DoseHero data={data} groups={groups} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
 
-      {data && data.timeline.length > 0 && (
-        <>
-          <div className="section-title">Today</div>
-          <div className="card timeline">
-            {data.timeline.map((e) => (
-              <Link to={`/med/${e.medication_id}`} key={`${e.medication_id}-${e.slot}`} className={`tl-row ${e.status}`}>
-                <span className={`tl-dot ${e.status}`}>
-                  {e.status === "taken" && <Check size={24} />}
-                  {e.status === "missed" && "!"}
-                </span>
-                <span className="tl-name">
-                  {e.slot_label}
-                  <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#55555B" }}>
-                    {e.drug_name} · {e.status === "missed" ? "missed" : e.dose_amount}
-                  </span>
-                </span>
-                <span className="tl-time">{time12(e.time)}</span>
-              </Link>
-            ))}
-          </div>
-        </>
+      {groups.length > 0 && <div className="section-title">Today <small>{groups.filter((g) => g.state === "taken").length} of {groups.length} done</small></div>}
+      {groups.length > 0 && (
+        <div className="stagger" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {groups.map((g) => <SlotCard key={g.slot} g={g} busy={busy} onTook={took} />)}
+        </div>
       )}
 
       {data && (
@@ -81,8 +98,40 @@ export default function Home() {
   );
 }
 
-function DoseHero({ data, busy, onTook, onScan }: { data: HomeData; busy: boolean; onTook: (e: TimelineEntry) => void; onScan: () => void }) {
-  const e = data.due ?? data.next;
+function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: TimelineEntry[]) => void }) {
+  const label = { taken: "Done", missed: "Missed", due: "Take now", upcoming: "Later", mixed: "Partly done" }[g.state];
+  return (
+    <div className={`slot-card slot-${g.slot} ${g.state === "due" ? "now" : ""} ${g.state === "taken" ? "past" : ""}`}>
+      <div className="slot-head">
+        <span className="slot-icon"><SlotIcon slot={g.slot} size={28} color={g.slot === "night" ? "#4F46E5" : undefined} /></span>
+        <div className="grow">
+          <div className="name">{g.label}</div>
+          <div className="time">{time12(g.time)}</div>
+        </div>
+        {g.state === "due" ? (
+          <button className="status due" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "due"))}>Take now</button>
+        ) : (
+          <span className={`status ${g.state === "mixed" ? "upcoming" : g.state}`}>
+            {g.state === "taken" && <Check size={16} />}
+            {label}
+          </span>
+        )}
+      </div>
+      {g.entries.map((e) => (
+        <Link to={`/med/${e.medication_id}`} key={`${e.medication_id}-${e.slot}`} className="slot-med">
+          <Pill size={26} />
+          <span className="n">{e.drug_name}<div className="d">{e.dose_amount}{e.status === "missed" ? " · missed" : e.status === "taken" ? " · taken" : ""}</div></span>
+          {e.status === "taken" && <Check size={22} />}
+          <Chevron size={16} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function DoseHero({ data, groups, busy, onTook, onScan }: {
+  data: HomeData; groups: Group[]; busy: boolean; onTook: (e: TimelineEntry[]) => void; onScan: () => void;
+}) {
   if (!data.timeline.length) {
     return (
       <section className="hero">
@@ -93,42 +142,48 @@ function DoseHero({ data, busy, onTook, onScan }: { data: HomeData; busy: boolea
       </section>
     );
   }
-  if (!e) {
+  const g = groups.find((x) => x.state === "due") ?? groups.find((x) => x.state === "upcoming" || x.state === "mixed");
+  if (!g) {
     return (
       <section className="hero">
         <div className="kicker">All done today</div>
         <div className="row">
-          <h2 className="grow">You've finished today's medicine</h2>
+          <h2 className="grow">You've taken today's medicine</h2>
           <span className="hero-icon"><Check size={34} color="#22A06B" /></span>
         </div>
         <p className="sub">See you tomorrow morning.</p>
       </section>
     );
   }
-  const isDue = data.due === e;
+  const isDue = g.state === "due";
+  const mins = minutesUntil(data.date, g.time, data.now);
+  const todo = g.entries.filter((e) => e.status === (isDue ? "due" : "upcoming"));
   return (
     <section className="hero">
-      <div className="kicker">{isDue ? `Due now · ${time12(e.time)}` : `Next · ${time12(e.time)}`}</div>
-      <div className="row">
-        <h2 className="grow">{isDue ? `Time for your ${slotWord(e.slot)} medicine` : `Your ${slotWord(e.slot)} medicine`}</h2>
-        <span className="hero-icon"><SlotIcon slot={e.slot} size={30} color={e.slot === "night" ? "#fff" : "#FFC857"} /></span>
+      <div className="row between">
+        <div className="kicker">{isDue ? "Due now" : "Next dose"}</div>
+        <span className="hero-icon" style={{ width: 46, height: 46 }}><SlotIcon slot={g.slot} size={26} color={g.slot === "night" ? "#fff" : "#FFC857"} /></span>
       </div>
-      <div className="row">
-        <Pill size={44} />
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 18 }}>{e.drug_name} {e.strength}</div>
-          <div className="sub">{e.dose_amount}{e.timing ? ` · ${e.timing.toLowerCase()}` : ""}</div>
+      <div className="when">
+        <span className="big">{time12(g.time)}</span>
+        <span className={`countdown ${mins <= 0 && mins > -15 ? "now" : mins <= -15 ? "late" : ""}`}>{countdownText(mins)}</span>
+      </div>
+      <h2 style={{ fontSize: 21 }}>Your {SLOT_WORD[g.slot]} medicine{todo.length > 1 ? "s" : ""}</h2>
+      {g.entries.map((e) => (
+        <div key={e.medication_id} className={`hero-med ${e.status === "taken" ? "taken" : ""}`}>
+          <Pill size={36} />
+          <div className="grow">
+            <div style={{ fontWeight: 700, fontSize: 17 }}>{e.drug_name} {e.strength}</div>
+            <div className="sub">{e.dose_amount}{e.timing ? ` · ${e.timing.toLowerCase()}` : ""}</div>
+          </div>
+          {e.status === "taken" && <Check size={24} />}
         </div>
-      </div>
-      {isDue && (
-        <button className="btn white" disabled={busy} onClick={() => onTook(e)}>
-          <Check size={26} color="#111" /> I took it
+      ))}
+      {isDue && todo.length > 0 && (
+        <button className="btn white" disabled={busy} onClick={() => onTook(todo)}>
+          <Check size={26} color="#111" /> {todo.length > 1 ? "I took them" : "I took it"}
         </button>
       )}
     </section>
   );
-}
-
-function slotWord(slot: string) {
-  return { morning: "morning", noon: "afternoon", evening: "evening", night: "bedtime" }[slot] ?? "";
 }

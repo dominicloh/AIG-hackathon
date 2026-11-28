@@ -201,6 +201,22 @@ class QuickBody(BaseModel):
     answers: dict[str, str]
 
 
+class OneAnswer(BaseModel):
+    question_id: str
+    answer: str
+
+
+@app.post("/api/medications/{mid}/quickcheck/answer")
+def quickcheck_one(mid: int, body: OneAnswer):
+    """Grades one answer straight away so the app can show right or wrong before the next question.
+    Nothing is saved here; the full set is saved by POST /quickcheck at the end."""
+    qs = {q["id"]: q for q in teachback.build(_med_or_404(mid))}
+    q = qs.get(body.question_id)
+    if not q:
+        raise HTTPException(404, "question not found")
+    return teachback.grade([q], {q["id"]: body.answer})[0]
+
+
 @app.post("/api/medications/{mid}/quickcheck")
 def quickcheck_post(mid: int, body: QuickBody):
     m = _med_or_404(mid)

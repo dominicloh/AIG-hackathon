@@ -27,3 +27,9 @@ def test_explain_languages():
     assert "blood pressure" in e["purpose"]
     assert explain.explain(MED, "zh")["instruction"] == "每次服用1片，睡前服用。"
     assert explain.explain({**MED, "drug_name": "Unknownium"}, "en")["purpose"].startswith("Ask your pharmacist")
+
+
+def test_answer_one_question(client):
+    mid = client.get("/api/patients/1/medications").json()[0]["id"]
+    r = client.post(f"/api/medications/{mid}/quickcheck/answer", json={"question_id": "when", "answer": "morning"}).json()
+    assert r["result"] == "wrong" and r["correct"] == "night"

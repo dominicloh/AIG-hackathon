@@ -68,6 +68,17 @@ export default function Home() {
       {err && <div className="error">Can't reach Dosely right now. {err}</div>}
       {data && <DoseHero data={data} groups={groups} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
 
+      {data && data.checks_due.length > 0 && (
+        <Link to={`/med/${data.checks_due[0].medication_id}/check`} className="card tap" style={{ outline: "2.5px solid #5B3FD0" }}>
+          <span className="icon-circle" style={{ background: "#F3EFFE", fontSize: 26, fontWeight: 800, color: "#5B3FD0" }}>?</span>
+          <span className="grow">
+            <div className="t">Quick check: {data.checks_due[0].drug_name}</div>
+            <div className="s">{{ new: "2 short questions about your new medicine", retry: "Let's try again, it helps you remember", weekly: "A quick weekly check, under a minute" }[data.checks_due[0].reason]}</div>
+          </span>
+          <Chevron />
+        </Link>
+      )}
+
       {groups.length > 0 && <div className="section-title">Today <small>{groups.filter((g) => g.state === "taken").length} of {groups.length} done</small></div>}
       {groups.length > 0 && (
         <div className="stagger" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -99,7 +110,7 @@ export default function Home() {
 }
 
 function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: TimelineEntry[]) => void }) {
-  const label = { taken: "Done", missed: "Missed", due: "Take now", upcoming: "Later", mixed: "Partly done" }[g.state];
+  const label = { taken: "Done", missed: "Not marked", due: "Take now", upcoming: "Later", mixed: "Partly done" }[g.state];
   return (
     <div className={`slot-card slot-${g.slot} ${g.state === "due" ? "now" : ""} ${g.state === "taken" ? "past" : ""}`}>
       <div className="slot-head">
@@ -120,7 +131,7 @@ function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: Ti
       {g.entries.map((e) => (
         <Link to={`/med/${e.medication_id}`} key={`${e.medication_id}-${e.slot}`} className="slot-med">
           <Pill size={26} />
-          <span className="n">{e.drug_name}<div className="d">{e.dose_amount}{e.status === "missed" ? " · missed" : e.status === "taken" ? " · taken" : ""}</div></span>
+          <span className="n">{e.drug_name}<div className="d">{e.dose_amount}{e.status === "missed" ? " · not marked as taken" : e.status === "taken" ? " · taken" : ""}</div></span>
           {e.status === "taken" && <Check size={22} />}
           <Chevron size={16} />
         </Link>

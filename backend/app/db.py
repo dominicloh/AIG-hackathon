@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TEXT, seen_at TEXT, answer TEXT, image BLOB, after_hours INTEGER DEFAULT 0,
   sender_name TEXT, sender_role TEXT
 );
+CREATE TABLE IF NOT EXISTS pair_codes (
+  token TEXT PRIMARY KEY, code TEXT, patient_id INTEGER, created_at TEXT, expires_at TEXT, used_at TEXT
+);
 CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY, patient_id INTEGER, kind TEXT, priority INTEGER, title TEXT, detail TEXT,
   ref_id INTEGER, created_at TEXT, resolved_at TEXT

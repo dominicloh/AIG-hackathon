@@ -29,13 +29,21 @@ export default function Dashboard() {
         <div className="sub">out of {d?.total ?? "…"} patients · pharmacy {d?.pharmacy_open ? "open" : "closed"}</div>
       </section>
 
-      {d && d.attention.length > 0 && <div className="section-title">Needs attention</div>}
-      {d?.attention.map((p) => (
+      <Link to="/staff/enrol" className="card tap" style={{ minHeight: 64 }}>
+        <span className="icon-circle dark" style={{ width: 44, height: 44, color: "#fff", fontSize: 26, fontWeight: 800 }}>+</span>
+        <span className="grow t" style={{ fontSize: 17 }}>Enrol a patient at the counter</span>
+      </Link>
+      {/* Only urgent items need attention now; the rest can be cleared once or twice a day. */}
+      {[["Urgent", d?.attention.filter((p) => p.alert.priority === 1) ?? []], ["Today", d?.attention.filter((p) => p.alert.priority !== 1) ?? []]].map(([label, list]) =>
+        (list as D["attention"]).length === 0 ? null : (
+          <div key={label as string} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="section-title">{label as string} <small>{label === "Urgent" ? "reply now" : "clear once or twice a day"}</small></div>
+            {(list as D["attention"]).map((p) => (
         <div className="card" key={p.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="row">
             <span style={{ width: 12, height: 12, borderRadius: 6, background: p.alert.priority === 1 ? "#C62828" : "#E8920C", flex: "none" }} />
             <span className="grow t">{p.name}</span>
-            <span className="s" style={{ marginTop: 0 }}>{ago(p.alert.created_at, d.now)}</span>
+            <span className="s" style={{ marginTop: 0 }}>{ago(p.alert.created_at, d?.now)}</span>
           </div>
           <div className="row">
             <span className="grow" style={{ fontSize: 16, color: "#3A3A40", fontWeight: p.alert.priority === 1 ? 800 : 500 }}>
@@ -54,7 +62,9 @@ export default function Dashboard() {
             <a href={`tel:${p.phone}`} className="btn soft small" style={{ flex: 1 }}>Call</a>
           </div>
         </div>
-      ))}
+            ))}
+          </div>
+        ))}
 
       {d && d.clear.length > 0 && (
         <div className="card row">

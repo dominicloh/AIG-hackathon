@@ -72,3 +72,34 @@ def test_reply_shows_who_on_the_care_team(client):
     client.post("/api/staff/patients/1/reply", json={"text": "Please come in today.", "staff_id": doctor["id"]})
     last = client.get("/api/patients/1/messages").json()["messages"][-1]
     assert (last["sender_name"], last["sender_role"]) == (doctor["name"], "Doctor")
+
+
+def test_enrol_at_counter_one_time_code(client):
+    r = client.post("/api/staff/enrol", json={"name": "Mr Lee Ah Kow"}).json()
+    assert len(r["code"]) == 6 and r["token"]
+    assert client.get(f"/api/staff/enrol/{r['token']}").json()["linked"] is False
+    j = client.post("/api/join", json={"code": r["code"]})
+    assert j.status_code == 200 and j.json()["name"] == "Mr Lee Ah Kow"
+    assert client.get(f"/api/staff/enrol/{r['token']}").json()["linked"] is True
+    # works once only
+    assert client.post("/api/join", json={"token": r["token"]}).status_code == 400
+
+
+def test_enrol_code_expires(client):
+    r = client.post("/api/staff/enrol", json={"patient_id": 2}).json()
+    client.post("/api/demo/advance?minutes=30")
+    assert client.post("/api/join", json={"token": r["token"]}).status_code == 400
+
+
+def test_quick_check_due_and_doctor_review(client):
+    home = client.get("/api/patients/1/home").json()
+    assert home["checks_due"] and home["checks_due"][0]["reason"] == "new"
+    mid = home["checks_due"][0]["medication_id"]
+    client.post(f"/api/medications/{mid}/quickcheck", json={"answers": {"when": "night", "how_much": "1 tablet"}})
+    assert client.get("/api/patients/1/home").json()["checks_due"] == []
+    client.post("/api/demo/advance?minutes=" + str(8 * 24 * 60))
+    assert client.get("/api/patients/1/home").json()["checks_due"][0]["reason"] == "weekly"
+    d = client.post("/api/staff/patients/1/escalate", json={"note": "Dizzy after starting"}).json()
+    assert d["alerts"][0]["kind"] == "escalated"
+    client.post("/api/staff/patients/1/reply", json={"text": "Seen, please come in.", "staff_id": 3})
+    assert not [a for a in client.get("/api/staff/patients/1").json()["alerts"] if a["kind"] == "escalated"]

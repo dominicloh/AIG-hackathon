@@ -64,6 +64,7 @@ export interface Pharmacist { id: number; name: string; title: string; team: Sta
 export interface Home {
   patient: { id: number; name: string; short_name: string; points: number };
   pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string; sender_name: string | null; sender_role: string | null } | null;
+  checks_due: { medication_id: number; drug_name: string; reason: "new" | "retry" | "weekly" }[]; clinic: string;
   now: string; date: string; timeline: TimelineEntry[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
 }
 export interface Medication {
@@ -87,7 +88,7 @@ export interface Thread { pharmacist: Pharmacist; emergency_number: string; mess
 export interface Alert { id: number; patient_id: number; kind: string; priority: number; title: string; detail: string; created_at: string }
 export interface Day { date: string; weekday: string; expected: number; taken: number; missed: number; is_today: boolean }
 export interface Dashboard {
-  now: string; pharmacy_open: boolean; total: number;
+  now: string; pharmacy_open: boolean; total: number; clinic: string;
   attention: { id: number; name: string; short_name: string; phone: string; alert: Alert; alert_count: number; week?: Day[] }[];
   clear: { id: number; name: string }[];
 }

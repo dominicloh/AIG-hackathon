@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from . import care, clock, config, db, explain, seed, teachback
+from . import care, clock, config, db, enrol, explain, seed, teachback
 from .pipeline import extract, preprocess, validate
 
 @asynccontextmanager
@@ -158,7 +158,24 @@ def home(pid: int):
                  (pid,))
     return {"patient": {"id": p["id"], "name": p["name"], "short_name": p["short_name"], "points": p["points"]},
             "pharmacist": _pharmacist(pid), "unread": unread, "last_from_pharmacist": last,
-            **care.today_view(pid)}
+            "checks_due": checks_due(pid), "clinic": config.CLINIC_NAME, **care.today_view(pid)}
+
+
+def checks_due(pid: int) -> list[dict]:
+    """Medicines whose quick check is due: never done, last one not passed, or older than RECHECK_DAYS."""
+    out = []
+    for m in care.active_meds(pid):
+        qc = db.q1("SELECT passed, created_at FROM quickchecks WHERE medication_id=? ORDER BY id DESC LIMIT 1", (m["id"],))
+        if not qc:
+            reason = "new"
+        elif not qc["passed"]:
+            reason = "retry"
+        elif clock.parse(qc["created_at"]) < clock.now() - timedelta(days=config.RECHECK_DAYS):
+            reason = "weekly"
+        else:
+            continue
+        out.append({"medication_id": m["id"], "drug_name": m["drug_name"], "reason": reason})
+    return out
 
 
 class DoseBody(BaseModel):
@@ -354,6 +371,21 @@ def answer_checkin(mid: int, body: CheckinAnswer):
     return {"messages": _thread(m["patient_id"])}
 
 
+# ---------------- joining at the counter ----------------
+class JoinBody(BaseModel):
+    token: str | None = None
+    code: str | None = None
+
+
+@app.post("/api/join")
+def join(body: JoinBody):
+    row = enrol.redeem(body.token, body.code)
+    if not row:
+        raise HTTPException(400, "This code has expired or was already used. Please ask the counter for a new one.")
+    p = _patient(row["patient_id"])
+    return {"patient_id": p["id"], "name": p["name"], "clinic": config.CLINIC_NAME, "team": _team()}
+
+
 # ---------------- staff ----------------
 @app.get("/api/staff/dashboard")
 def dashboard():
@@ -377,7 +409,8 @@ def dashboard():
             clear.append(p)
     # Most urgent first; within the same priority, the oldest waiting first.
     attention.sort(key=lambda x: (x["alert"]["priority"], x["alert"]["created_at"]))
-    return {"now": clock.iso(), "pharmacy_open": clock.pharmacy_open(), "attention": attention, "clear": clear,
+    return {"now": clock.iso(), "pharmacy_open": clock.pharmacy_open(), "clinic": config.CLINIC_NAME,
+            "attention": attention, "clear": clear,
             "total": len(patients)}
 
 
@@ -443,7 +476,7 @@ def staff_reply(pid: int, body: ReplyBody):
     with db.tx() as c:
         c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at, sender_name, sender_role) "
                   "VALUES (?,?,?,?,?,?,?,?)", (pid, "pharmacist", "text", None, text, clock.iso(), st["name"], st["title"]))
-    care.resolve_alerts(pid, ["question", "unwell", "label", "quickcheck"])
+    care.resolve_alerts(pid, ["question", "unwell", "label", "quickcheck", "escalated"])
     return staff_patient(pid)
 
 
@@ -461,6 +494,53 @@ def staff_checkin(pid: int, body: CheckinBody):
                   "VALUES (?,?,?,?,?,?,?,?)", (pid, "pharmacist", "checkin", None, body.text.strip()[:300], clock.iso(),
                                                st["name"], st["title"]))
     care.resolve_alerts(pid, ["missed"])
+    return staff_patient(pid)
+
+
+class EnrolBody(BaseModel):
+    patient_id: int | None = None   # an existing patient, or
+    name: str | None = None         # a new one
+
+
+@app.get("/api/staff/patients")
+def staff_patients():
+    return db.q("SELECT id, name FROM patients ORDER BY name")
+
+
+@app.post("/api/staff/enrol")
+def staff_enrol(body: EnrolBody):
+    pid = body.patient_id
+    if not pid:
+        name = (body.name or "").strip()[:80]
+        if not name:
+            raise HTTPException(400, "Choose a patient or type a name")
+        with db.tx() as c:
+            cur = c.execute("INSERT INTO patients (name, short_name, phone, pharmacist_id) VALUES (?,?,?,1)",
+                            (name, name.split()[-1] if name.split() else name, ""))
+            pid = cur.lastrowid
+    _patient(pid)
+    return {**enrol.create(pid), "minutes": config.PAIR_CODE_MINUTES}
+
+
+@app.get("/api/staff/enrol/{token}")
+def staff_enrol_status(token: str):
+    st = enrol.status(token)
+    if not st:
+        raise HTTPException(404)
+    return st
+
+
+class EscalateBody(BaseModel):
+    note: str = ""
+
+
+@app.post("/api/staff/patients/{pid}/escalate")
+def staff_escalate(pid: int, body: EscalateBody):
+    """Ask a doctor on the team to review. Shown as urgent until someone replies."""
+    _patient(pid)
+    top = next(iter(care.open_alerts(pid)), None)
+    detail = body.note.strip()[:300] or (f"About: {top['title']}" if top else "")
+    care.create_alert(pid, "escalated", "Doctor review requested", detail, dedupe=True)
     return staff_patient(pid)
 
 

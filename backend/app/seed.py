@@ -31,7 +31,7 @@ def _doses(c, med_id, slots, days, skip=(), ahead=0):
 
 def seed():
     with db.tx() as c:
-        for t in ["settings", "pharmacists", "patients", "scans", "medications", "doses", "quickchecks",
+        for t in ["settings", "pharmacists", "patients", "pair_codes", "scans", "medications", "doses", "quickchecks",
                   "messages", "alerts"]:
             c.execute(f"DELETE FROM {t}")
         # The care team. Patients see "my care team"; each reply shows who sent it and their role.

@@ -6,6 +6,7 @@ import { BackHeader, Screen, usePoll, useToast } from "../../components/Layout";
 import { sgTime } from "../../util";
 
 const KIND_LABEL: Record<string, string> = {
+  escalated: "Doctor review",
   unwell: "Feels unwell", question: "Question", quickcheck: "Quick check", missed: "Missed doses", label: "Label", checkin: "Check-in",
 };
 
@@ -131,6 +132,8 @@ export default function PatientDetail() {
       <div className="btn-row">
         <button className="btn outline small" style={{ flex: 1, height: 48 }} disabled={busy}
           onClick={() => act(`/api/staff/patients/${id}/checkin`, { staff_id: asId }, "Check-in sent")}>Send check-in</button>
+        <button className="btn outline small" style={{ flex: 1, height: 48 }} disabled={busy || d.alerts.some((a) => a.kind === "escalated")}
+          onClick={() => act(`/api/staff/patients/${id}/escalate`, { note: custom }, "Doctor asked to review")}>Ask a doctor</button>
         <a className="btn outline small" style={{ flex: 1, height: 48 }} href={`tel:${d.patient.phone}`}>Call</a>
       </div>
       <div className="sticky-bottom">

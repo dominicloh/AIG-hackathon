@@ -18,7 +18,9 @@ A patient scans the label on their medicine. Dosely reads it, asks them to confi
 | **Ask my pharmacist** by text, voice or photo; 995 guidance; after-hours message | **Demo tools**: set the time, jump +1 day, reset |
 | **Home** with today's doses, **Rewards** | |
 
-Open the patient app at `/` and the pharmacist view at `/staff`.
+Open the patient app at `/` and the care-team view at `/staff`.
+
+**Joining at the counter.** On `/staff`, tap **Enrol a patient at the counter** to show a one-time QR code (and a 6-digit code). The patient scans it with their phone camera; Dosely opens in the browser, links to the clinic's care team and shows how to add it to the home screen. Codes work once and expire after 10 minutes. To try it on one computer, open `/join` in a second browser window and type the code.
 
 ## How the label reader works
 

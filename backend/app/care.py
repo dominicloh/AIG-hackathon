@@ -8,7 +8,7 @@ from .pipeline.validate import SLOTS, SLOT_ORDER
 POINTS = {"scan": 10, "quickcheck": 10, "ask": 5, "dose": 2}
 
 # Lower number = more urgent. The dashboard sorts by this.
-PRIORITY = {"unwell": 1, "question": 2, "quickcheck": 2, "missed": 2, "checkin": 2, "label": 3}
+PRIORITY = {"unwell": 1, "escalated": 1, "question": 2, "quickcheck": 2, "missed": 2, "checkin": 2, "label": 3}
 
 
 # ---------- schedule ----------
@@ -145,12 +145,13 @@ def check_missed(patient_id: int):
         return
     wk = week_view(patient_id)
     if wk["missed"] >= config.MISSED_ALERT_THRESHOLD:
-        create_alert(patient_id, "missed", f"Missed {wk['missed']} doses this week",
-                     "Ask what is getting in the way: side effects, forgetting, ran out?", dedupe=True)
+        # "Not marked" rather than "missed": the patient may have taken it and forgotten to tap.
+        create_alert(patient_id, "missed", f"{wk['missed']} doses not marked as taken this week",
+                     "They may have missed them, or just not tapped. A check-in will tell you which.", dedupe=True)
         # Keep the title current if more doses are missed.
         with db.tx() as c:
             c.execute("UPDATE alerts SET title=? WHERE patient_id=? AND kind='missed' AND resolved_at IS NULL",
-                      (f"Missed {wk['missed']} doses this week", patient_id))
+                      (f"{wk['missed']} doses not marked as taken this week", patient_id))
 
 
 def open_alerts(patient_id: int | None = None) -> list[dict]:

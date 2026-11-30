@@ -30,6 +30,11 @@ TZ = ZoneInfo(os.getenv("APP_TIMEZONE", "Asia/Singapore"))
 PHARMACY_OPEN_HOUR = int(os.getenv("PHARMACY_OPEN_HOUR", "9"))
 PHARMACY_CLOSE_HOUR = int(os.getenv("PHARMACY_CLOSE_HOUR", "18"))
 EMERGENCY_NUMBER = os.getenv("EMERGENCY_NUMBER", "995")
+CLINIC_NAME = os.getenv("CLINIC_NAME", "Dosely Demo Clinic")
+# A counter QR code / 6-digit code works once and expires after this many minutes.
+PAIR_CODE_MINUTES = int(os.getenv("PAIR_CODE_MINUTES", "10"))
+# Ask for a fresh quick check this many days after the last one.
+RECHECK_DAYS = int(os.getenv("RECHECK_DAYS", "7"))
 
 # A dose counts as missed this many minutes after its scheduled time.
 MISSED_GRACE_MINUTES = int(os.getenv("MISSED_GRACE_MINUTES", "120"))

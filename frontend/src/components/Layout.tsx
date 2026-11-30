@@ -109,7 +109,7 @@ export function TeamAvatars({ names, size = 40 }: { names: string[]; size?: numb
   return (
     <span style={{ display: "inline-flex", flex: "none" }} aria-hidden>
       {names.slice(0, 3).map((n, i) => (
-        <span key={n} className="avatar" style={{ width: size, height: size, fontSize: size * 0.36, background: colors[i % 3], border: "2.5px solid #fff", marginLeft: i ? -size * 0.3 : 0 }}>{ini(n)}</span>
+        <span key={n} className="avatar" style={{ width: size, height: size, fontSize: size * 0.36, color: "#111", background: colors[i % 3], border: "2.5px solid #fff", marginLeft: i ? -size * 0.3 : 0 }}>{ini(n)}</span>
       ))}
     </span>
   );

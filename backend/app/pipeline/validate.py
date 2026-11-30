@@ -29,6 +29,23 @@ def _norm(s: str | None) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+FORM_WORDS = r"(tabs?|tablets?|caps?|capsules?|syrup|suspension|solution|oral|cream|ointment|gel|drops?|inhaler|" \
+             r"injection|film[- ]?coated|enteric[- ]?coated|extended[- ]?release|modified[- ]?release|er|sr|xr|mr|xl|la|cr|hcl)"
+
+
+def clean_drug_name(text: str | None) -> str | None:
+    """'METOPROLOL TAB 25MG TAB' -> 'Metoprolol'; '50 Mcg Tablets' -> None (that's a strength, not a name)."""
+    if not text:
+        return None
+    t = re.sub(rf"\d+(?:\.\d+)?\s*{UNITS}(?:\s*/\s*\d+(?:\.\d+)?\s*{UNITS})?", " ", text, flags=re.I)
+    t = re.sub(rf"\b{FORM_WORDS}\b\.?", " ", t, flags=re.I)
+    t = re.sub(r"[^A-Za-z\- ]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" -")
+    if len(t) < 3:
+        return None
+    return " ".join(w.capitalize() if w.isupper() or w.islower() else w for w in t.split())
+
+
 def evidence_found(evidence: str | None, raw_text: str) -> bool:
     """Is the quoted evidence really in the transcription? Guards against invented fields."""
     if not evidence:
@@ -158,7 +175,15 @@ def check(raw: dict) -> dict:
 
     d = out["drug_name"]
     if d["value"]:
-        d["value"] = d["value"].strip().title()
+        raw_name = d["value"]
+        cleaned = clean_drug_name(raw_name)
+        if cleaned:
+            d["value"] = cleaned
+        else:
+            d.update(value=None, status="check", reason="Please type the medicine name")
+        # A strength printed inside the name ("ATENOLOL 100MG") fills a missing strength.
+        if out["strength"]["status"] == "missing" and parse_strength(raw_name):
+            out["strength"] = {"value": parse_strength(raw_name), "status": "ok", "reason": None, "evidence": raw_name}
 
     s = out["strength"]
     if s["value"]:

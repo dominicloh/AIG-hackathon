@@ -4,15 +4,7 @@ import { post, ScanResult, url } from "../../api";
 import { Check, Glass, Mark, Moon, Pill, SlotIcon, Sun } from "../../components/Icons";
 import { BackHeader, Screen } from "../../components/Layout";
 
-type Key = "dose_amount" | "timing" | "route" | "frequency";
-const NOT_SURE = "__not_sure__";
-
-const CHOICES: Record<Key, { title: string; options: string[] }> = {
-  dose_amount: { title: "How much each time?", options: ["Half a tablet", "1 tablet", "2 tablets", "1 capsule", "2 capsules"] },
-  timing: { title: "When in the day?", options: ["In the morning", "At noon", "In the evening", "Before bedtime", "Morning and night", "After meals"] },
-  route: { title: "How is it taken?", options: ["By mouth", "On the skin", "In the eye", "Under the tongue"] },
-  frequency: { title: "How often?", options: ["Once a day", "Twice a day", "3 times a day", "Only when needed"] },
-};
+import { CHOICES, Key, NOT_SURE } from "../../choices";
 
 /** Step 2: show what we read, let the patient fix anything, then confirm. */
 export default function Confirm() {
@@ -22,6 +14,7 @@ export default function Confirm() {
   }, []);
   const [edits, setEdits] = useState<Partial<Record<Key | "drug_name", string>>>({});
   const [editing, setEditing] = useState<Key | "drug_name" | null>(null);
+  const [needDose, setNeedDose] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!scan) return <Navigate to="/scan" replace />;
@@ -32,6 +25,8 @@ export default function Confirm() {
 
   async function confirm() {
     if (!val("drug_name")) { setEditing("drug_name"); return; }
+    // A dose is needed before saving: the patient picks one, or says they're not sure (the care team is told).
+    if (!val("dose_amount") && edits.dose_amount !== NOT_SURE) { setNeedDose(true); setEditing("dose_amount"); return; }
     setBusy(true);
     try {
       const unclear = (["dose_amount", "timing", "frequency"] as Key[]).filter((k) => !val(k) || state(k) === "check");
@@ -75,7 +70,7 @@ export default function Confirm() {
       <button className="hero" style={{ flexDirection: "row", alignItems: "center", textAlign: "left" }} onClick={() => setEditing("drug_name")}>
         <img className="thumb" src={url(scan.thumb_url)} alt="Your label" />
         <div className="grow">
-          <h2>{val("drug_name") ?? "Name not found"} {f.strength.value ?? ""}</h2>
+          <h2>{val("drug_name") ?? "Tap to type the name"} {f.strength.value ?? ""}</h2>
           <div className="sub" style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
             <span style={{ width: 8, height: 8, borderRadius: 4, background: f.drug_name.status === "ok" ? "#22A06B" : "#F5B544" }} />
             {f.drug_name.status === "ok" ? "We read your label" : "Please check the name"}
@@ -106,7 +101,8 @@ export default function Confirm() {
       </div>
 
       {editing && (
-        <Editor k={editing} current={val(editing)} onClose={() => setEditing(null)}
+        <Editor k={editing} current={val(editing)} hint={editing === "dose_amount" && needDose ? "We need to know how much you take before saving." : undefined}
+          onClose={() => setEditing(null)}
           onPick={(v) => { setEdits({ ...edits, [editing]: v }); setEditing(null); }} />
       )}
     </Screen>
@@ -127,7 +123,7 @@ function Tile({ k, label, value, state, reason, icon, onTap }: {
   );
 }
 
-function Editor({ k, current, onPick, onClose }: { k: Key | "drug_name"; current: string | null; onPick: (v: string) => void; onClose: () => void }) {
+function Editor({ k, current, hint, onPick, onClose }: { k: Key | "drug_name"; current: string | null; hint?: string; onPick: (v: string) => void; onClose: () => void }) {
   const [text, setText] = useState(current ?? "");
   if (k === "drug_name") {
     return (
@@ -145,6 +141,7 @@ function Editor({ k, current, onPick, onClose }: { k: Key | "drug_name"; current
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <h3>{c.title}</h3>
+        {hint && <p className="s" style={{ marginTop: -4 }}>{hint}</p>}
         {c.options.map((o) => (
           <button key={o} className={`opt ${o === current ? "on" : ""}`} onClick={() => onPick(o)}>{o}</button>
         ))}

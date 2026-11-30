@@ -46,3 +46,19 @@ def test_derive_slots():
     assert v.derive_slots({"per_day": 1, "prn": False}, ["night"]) == (["night"], False)
     assert v.derive_slots({"per_day": None, "prn": True}, []) == ([], False)
     assert v.derive_slots(None, ["night"]) == (["night"], True)
+
+
+def test_clean_drug_names():
+    assert v.clean_drug_name("METOPROLOL TAB 25MG TAB") == "Metoprolol"
+    assert v.clean_drug_name("ATENOLOL 100 MG TABLET") == "Atenolol"
+    assert v.clean_drug_name("Metformin HCl 500mg film-coated tablets") == "Metformin"
+    assert v.clean_drug_name("Augmentin 625") == "Augmentin"
+    assert v.clean_drug_name("50 Mcg Tablets") is None
+
+
+def test_name_that_is_only_a_strength_is_flagged():
+    raw = {"raw_text": "50 MCG TABLETS TAKE 1 TABLET DAILY",
+           "fields": {"drug_name": {"value": "50 Mcg Tablets", "evidence": "50 MCG TABLETS", "confidence": "high"}}}
+    r = v.check(raw)
+    assert r["fields"]["drug_name"]["status"] == "check" and r["fields"]["drug_name"]["value"] is None
+    assert r["fields"]["strength"]["value"] == "50 mcg"

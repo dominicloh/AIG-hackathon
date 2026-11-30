@@ -172,7 +172,7 @@ function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: Ti
       {g.entries.map((e) => (
         <Link to={`/med/${e.medication_id}`} key={`${e.medication_id}-${e.slot}`} className="slot-med">
           <Pill size={26} />
-          <span className="n">{e.drug_name}<div className="d">{e.dose_amount}{e.status === "missed" ? " · not marked as taken" : e.status === "taken" ? " · taken" : ""}</div></span>
+          <span className="n">{e.drug_name}<div className="d">{e.dose_amount ?? "Dose not confirmed"}{e.status === "missed" ? " · not marked as taken" : e.status === "taken" ? " · taken" : ""}</div></span>
           {e.status === "taken" && <Check size={22} />}
           <Chevron size={16} />
         </Link>
@@ -249,7 +249,7 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
           <Pill size={36} />
           <div className="grow">
             <div style={{ fontWeight: 700, fontSize: 17 }}>{e.drug_name} {e.strength}</div>
-            <div className="sub">{e.dose_amount}{e.timing ? ` · ${e.timing.toLowerCase()}` : ""}</div>
+            <div className="sub">{e.dose_amount ?? "Dose not confirmed"}{e.timing ? ` · ${e.timing.toLowerCase()}` : ""}</div>
           </div>
           {e.status === "taken" && <Check size={24} />}
         </div>

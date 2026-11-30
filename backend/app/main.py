@@ -239,6 +239,67 @@ def med(mid: int):
     return {**m, "slot_details": slots, "thumb_url": f"/api/scans/{m['scan_id']}/thumb.jpg" if m["scan_id"] else None}
 
 
+class MedEdit(BaseModel):
+    drug_name: str | None = None
+    dose_amount: str | None = None
+    timing: str | None = None
+    frequency: str | None = None
+    route: str | None = None
+
+
+FIELD_NAMES = {"drug_name": "name", "dose_amount": "how much", "timing": "when", "frequency": "how often", "route": "how"}
+
+
+@app.patch("/api/medications/{mid}")
+def med_edit(mid: int, body: MedEdit):
+    """The patient corrects a medicine. The schedule is worked out again and the care team is told."""
+    m = _med_or_404(mid)
+    changes = {k: v.strip() for k, v in body.model_dump().items() if v is not None and v.strip() and v.strip() != (m.get(k) or "")}
+    if not changes:
+        return med(mid)
+    new = {**m, **changes}
+    freq = validate.parse_frequency(new.get("frequency")) if new.get("frequency") else None
+    slots, _ = validate.derive_slots(freq, validate.parse_timing(new.get("timing")))
+    if not slots and not (freq and freq.get("prn")):
+        slots = m["slots"] or ["morning"]
+    if freq:
+        new["frequency"] = freq["label"]
+    unclear = [u for u in m["unclear"] if u not in changes]
+    with db.tx() as c:
+        c.execute("UPDATE medications SET drug_name=?, dose_amount=?, timing=?, frequency=?, route=?, slots_json=?, unclear_json=? "
+                  "WHERE id=?", (new["drug_name"], new["dose_amount"], new["timing"], new["frequency"], new["route"],
+                                 json.dumps(slots), json.dumps(unclear), mid))
+    what = ", ".join(f"{FIELD_NAMES[k]} → {new[k]}" for k in changes)
+    care.create_alert(m["patient_id"], "changed", f"Patient changed {m['drug_name']}", what, ref_id=mid)
+    return med(mid)
+
+
+@app.delete("/api/medications/{mid}")
+def med_remove(mid: int):
+    m = _med_or_404(mid)
+    with db.tx() as c:
+        c.execute("UPDATE medications SET active=0 WHERE id=?", (mid,))
+    care.create_alert(m["patient_id"], "changed", f"Patient removed {m['drug_name']}",
+                      "Check whether they stopped it on purpose.", ref_id=mid)
+    care.check_missed(m["patient_id"])
+    return {"ok": True}
+
+
+class SettingsBody(BaseModel):
+    share_adherence: bool
+
+
+@app.patch("/api/patients/{pid}/settings")
+def patient_settings(pid: int, body: SettingsBody):
+    """Whether the care team may see if doses were taken. Off: no missed-dose alerts."""
+    _patient(pid)
+    with db.tx() as c:
+        c.execute("UPDATE patients SET share_adherence=? WHERE id=?", (int(body.share_adherence), pid))
+    if not body.share_adherence:
+        care.resolve_alerts(pid, ["missed"])
+    return {"share_adherence": body.share_adherence}
+
+
 @app.get("/api/medications/{mid}/explain")
 def med_explain(mid: int, lang: str = "en"):
     return explain.explain(_med_or_404(mid), lang)
@@ -332,7 +393,8 @@ def messages(pid: int, mark_seen: bool = True):
         with db.tx() as c:
             c.execute("UPDATE messages SET seen_at=? WHERE patient_id=? AND sender='pharmacist' AND seen_at IS NULL",
                       (clock.iso(), pid))
-    return {"pharmacist": _pharmacist(pid), "emergency_number": config.EMERGENCY_NUMBER, "messages": _thread(pid)}
+    return {"pharmacist": _pharmacist(pid), "emergency_number": config.EMERGENCY_NUMBER, "messages": _thread(pid),
+            "share_adherence": bool(_patient(pid)["share_adherence"])}
 
 
 @app.post("/api/patients/{pid}/messages")
@@ -456,7 +518,8 @@ def staff_patient(pid: int):
                                "total": len(res), "at": qc["created_at"], "results": res}
     alerts = care.open_alerts(pid)
     return {"patient": {k: p[k] for k in ("id", "name", "short_name", "phone", "share_adherence")}, "team": _team(),
-            "alerts": alerts, "medications": meds, "week": care.week_view(pid), "messages": _thread(pid),
+            "alerts": alerts, "medications": meds,
+            "week": care.week_view(pid) if p["share_adherence"] else None, "messages": _thread(pid),
             "templates": reply_templates(alerts, meds)}
 
 

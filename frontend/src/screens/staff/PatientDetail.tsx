@@ -6,6 +6,7 @@ import { BackHeader, Screen, usePoll, useToast } from "../../components/Layout";
 import { sgTime } from "../../util";
 
 const KIND_LABEL: Record<string, string> = {
+  changed: "Patient change",
   escalated: "Doctor review",
   unwell: "Feels unwell", question: "Question", quickcheck: "Quick check", missed: "Missed doses", label: "Label", checkin: "Check-in",
 };
@@ -74,7 +75,7 @@ export default function PatientDetail() {
 
       <div className="section-title">Last 7 days</div>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div className="week">
+        {d.week ? (<div className="week">
           {d.week.days.map((x) => {
             const st = x.expected === 0 ? "" : x.missed ? "missed" : x.taken ? "taken" : "";
             return (
@@ -84,9 +85,9 @@ export default function PatientDetail() {
               </div>
             );
           })}
-        </div>
+        </div>) : <p className="s" style={{ marginTop: 0 }}>{d.patient.short_name} chose not to share whether doses were taken.</p>}
         <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span className={`tag ${d.week.missed >= 2 ? "amber" : "green"}`}>{d.week.taken} of {d.week.expected} taken</span>
+          {d.week && <span className={`tag ${d.week.missed >= 2 ? "amber" : "green"}`}>{d.week.taken} of {d.week.expected} taken</span>}
           {med?.quickcheck && (
             <span className={`tag ${med.quickcheck.passed ? "green" : "amber"}`}>Quick check {med.quickcheck.correct}/{med.quickcheck.total}</span>
           )}

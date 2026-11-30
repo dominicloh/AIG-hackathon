@@ -85,7 +85,7 @@ export interface Message {
   status?: "sent" | "seen" | "answered";
   sender_name?: string | null; sender_role?: string | null;
 }
-export interface Thread { pharmacist: Pharmacist; emergency_number: string; messages: Message[] }
+export interface Thread { pharmacist: Pharmacist; emergency_number: string; messages: Message[]; share_adherence: boolean }
 export interface Alert { id: number; patient_id: number; kind: string; priority: number; title: string; detail: string; created_at: string }
 export interface Day { date: string; weekday: string; expected: number; taken: number; missed: number; is_today: boolean }
 export interface Dashboard {
@@ -95,7 +95,7 @@ export interface Dashboard {
 }
 export interface StaffPatient {
   patient: { id: number; name: string; short_name: string; phone: string; share_adherence: number };
-  team: Staff[]; alerts: Alert[]; medications: Medication[]; week: { days: Day[]; taken: number; expected: number; missed: number };
+  team: Staff[]; alerts: Alert[]; medications: Medication[]; week: { days: Day[]; taken: number; expected: number; missed: number } | null;
   messages: Message[]; templates: string[];
 }
 export interface Rewards {

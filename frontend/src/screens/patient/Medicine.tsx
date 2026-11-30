@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Explain, get, Medication } from "../../api";
+import { Explain, get, Medication, url } from "../../api";
+import { CHOICES, Key } from "../../choices";
 import { Bell, Pill, SlotIcon, Speaker } from "../../components/Icons";
 import { BackHeader, Screen } from "../../components/Layout";
 import { speak, time12 } from "../../util";
@@ -17,6 +18,31 @@ export default function Medicine() {
   const [ex, setEx] = useState<Explain | null>(null);
   const [lang, setLang] = useState(() => localStorage.getItem("dosely.lang") || "en");
   const [remind, setRemind] = useState(() => localStorage.getItem(`dosely.remind.${id}`) !== "off");
+  // Editing and removing: changes are staged, then confirmed, and the care team is told.
+  const [editOpen, setEditOpen] = useState(false);
+  const [draft, setDraft] = useState<Partial<Record<Key | "drug_name", string>>>({});
+  const [picking, setPicking] = useState<Key | null>(null);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  async function saveEdits() {
+    setSaving(true);
+    try {
+      const r = await fetch(url(`/api/medications/${id}`), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+      if (r.ok) setMed(await r.json());
+      get<Explain>(`/api/medications/${id}/explain?lang=${lang}`).then(setEx);
+      setDraft({}); setConfirmSave(false); setEditOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    setSaving(true);
+    await fetch(url(`/api/medications/${id}`), { method: "DELETE" });
+    nav("/", { replace: true });
+  }
 
   useEffect(() => { get<Medication>(`/api/medications/${id}`).then(setMed); }, [id]);
   useEffect(() => {
@@ -81,6 +107,59 @@ export default function Medicine() {
         <div className="banner amber"><div><div className="t">Your care team will check this label</div>
           <div className="s">The label did not say {med.unclear.map((u) => ({ frequency: "how often", dose_amount: "how much", timing: "when" }[u] ?? u)).join(", ")}. We used the closest time for now.</div></div></div>
       ) : null}
+
+      {!flow && med && (
+        <div className="btn-row">
+          <button className="btn outline small" style={{ flex: 1, height: 52 }} onClick={() => { setDraft({}); setEditOpen(true); }}>Edit details</button>
+          <button className="btn outline small" style={{ flex: 1, height: 52, color: "#B42318", borderColor: "#F3B4B4" }} onClick={() => setConfirmRemove(true)}>Remove</button>
+        </div>
+      )}
+
+      {editOpen && med && (
+        <div className="sheet-bg" onClick={() => setEditOpen(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Edit {med.drug_name}</h3>
+            <input className="input" value={draft.drug_name ?? med.drug_name} onChange={(e) => setDraft({ ...draft, drug_name: e.target.value })} aria-label="Medicine name" />
+            {(["dose_amount", "timing", "frequency"] as Key[]).map((k) => (
+              <button key={k} className="opt" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }} onClick={() => setPicking(k)}>
+                <span style={{ color: "#55555B", fontWeight: 600 }}>{CHOICES[k].label}</span>
+                <span>{draft[k] ?? med[k] ?? "Not set"}{draft[k] ? " •" : ""}</span>
+              </button>
+            ))}
+            <button className="btn primary" disabled={!Object.keys(draft).length} onClick={() => setConfirmSave(true)}>Save changes</button>
+          </div>
+        </div>
+      )}
+      {picking && (
+        <div className="sheet-bg" style={{ zIndex: 45 }} onClick={() => setPicking(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>{CHOICES[picking].title}</h3>
+            {CHOICES[picking].options.map((o) => (
+              <button key={o} className={`opt ${(draft[picking] ?? med?.[picking]) === o ? "on" : ""}`} onClick={() => { setDraft({ ...draft, [picking]: o }); setPicking(null); }}>{o}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {confirmSave && (
+        <div className="sheet-bg" style={{ zIndex: 46 }} onClick={() => setConfirmSave(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Save these changes?</h3>
+            <p className="s">Only change it if your label or your doctor says so. Your care team will be told, so they can check.</p>
+            <button className="btn primary" disabled={saving} onClick={saveEdits}>Yes, save</button>
+            <button className="btn outline" onClick={() => setConfirmSave(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {confirmRemove && med && (
+        <div className="sheet-bg" onClick={() => setConfirmRemove(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Remove {med.drug_name}?</h3>
+            <p className="s">You won't get reminders for it any more. Your care team will be told, in case you stopped it by mistake.</p>
+            <button className="btn primary" style={{ background: "#B42318", boxShadow: "none" }} disabled={saving} onClick={remove}>Yes, remove it</button>
+            <button className="btn outline" onClick={() => setConfirmRemove(false)}>Keep it</button>
+          </div>
+        </div>
+      )}
 
       <div className="sticky-bottom">
         <button className="btn primary" onClick={() => nav(`/med/${id}/check${flow ? "?flow=1" : ""}`)}>

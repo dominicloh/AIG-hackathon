@@ -74,6 +74,7 @@ export default function Messages() {
       )}
       {unwell && <p className="note">Your message is marked “unwell” so your care team sees it first.</p>}
       <p className="note">Replies come from real people in your care team, not a robot.</p>
+      {data && <SharingCard on={data.share_adherence} onChange={load} />}
       <div ref={end} />
 
       <div className="sticky-bottom" style={{ bottom: 96, background: "none" }}>
@@ -135,6 +136,37 @@ function Bubble({ m, onAnswer }: { m: Message; onAnswer: (m: Message, a: "yes" |
         </button>
       </div>
       <div className="meta">{sgTime(m.created_at)}</div>
+    </>
+  );
+}
+
+/** The patient's choice: let the care team see whether doses were taken. */
+function SharingCard({ on, onChange }: { on: boolean; onChange: () => void }) {
+  const [ask, setAsk] = useState(false);
+  async function set(v: boolean) {
+    await fetch(url(`/api/patients/${PATIENT_ID}/settings`), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ share_adherence: v }) });
+    setAsk(false);
+    onChange();
+  }
+  return (
+    <>
+      <button className="card tap" style={{ minHeight: 64 }} onClick={() => (on ? setAsk(true) : set(true))}>
+        <span className="grow">
+          <div className="t" style={{ fontSize: 16 }}>Share when I take my medicine</div>
+          <div className="s">{on ? "Your care team can see if doses are missed" : "Off: your care team won't see your doses"}</div>
+        </span>
+        <span className={`toggle ${on ? "on" : ""}`} />
+      </button>
+      {ask && (
+        <div className="sheet-bg" onClick={() => setAsk(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Stop sharing your doses?</h3>
+            <p className="s">Your care team won't know if you miss doses, so they can't check in with you. You can still message them any time.</p>
+            <button className="btn primary" onClick={() => set(false)}>Yes, stop sharing</button>
+            <button className="btn outline" onClick={() => setAsk(false)}>Keep sharing</button>
+          </div>
+        </div>
+      )}
     </>
   );
 }

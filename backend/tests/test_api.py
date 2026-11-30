@@ -132,3 +132,20 @@ def test_missed_alert_clears_when_doses_marked(client):
     client.post("/api/patients/1/doses", json={"medication_id": y[0]["medication_id"], "slot": "night", "date": y[0]["date"]})
     assert not any(a["kind"] == "missed" for a in client.get("/api/staff/patients/1").json()["alerts"])
     assert client.get("/api/patients/1/home").json()["yesterday_unmarked"] == []
+
+
+def test_patient_edits_and_removes_medicine(client):
+    mid = client.get("/api/patients/1/medications").json()[0]["id"]
+    m = client.patch(f"/api/medications/{mid}", json={"frequency": "Twice a day", "timing": "Morning and night"}).json()
+    assert m["frequency"] == "Twice a day" and m["slots"] == ["morning", "night"]
+    alerts = client.get("/api/staff/patients/1").json()["alerts"]
+    assert any(a["kind"] == "changed" and "how often" in a["detail"] for a in alerts)
+    assert client.delete(f"/api/medications/{mid}").json()["ok"]
+    assert client.get("/api/patients/1/medications").json() == []
+
+
+def test_sharing_off_hides_dose_history(client):
+    client.patch("/api/patients/2/settings", json={"share_adherence": False})
+    d = client.get("/api/staff/patients/2").json()
+    assert d["week"] is None and not any(a["kind"] == "missed" for a in d["alerts"])
+    assert client.get("/api/patients/2/messages").json()["share_adherence"] is False

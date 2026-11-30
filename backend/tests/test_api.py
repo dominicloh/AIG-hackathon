@@ -157,3 +157,12 @@ def test_encouragement_is_kind(client):
     h = client.get("/api/patients/4/home").json()   # Mdm Chen: all doses taken
     assert h["streak"] >= 3 and "in a row" in h["encouragement"]
     assert client.get("/api/patients/4/rewards").json()["encouragement"] == h["encouragement"]
+
+
+def test_points_mark_milestones(client):
+    from app import care
+    m = care.milestones(240)
+    assert [b["earned"] for b in m["badges"]] == [True, False, False, False]
+    assert m["next"]["name"] == "Steady habit" and m["to_next"] == 10
+    r = client.get("/api/patients/1/rewards").json()
+    assert "milestones" in r and "next_reward_at" not in r

@@ -357,8 +357,7 @@ def rewards(pid: int):
     p = _patient(pid)
     wk = care.week_view(pid)
     streak = care.streak(pid)
-    nxt = (p["points"] // 100 + 1) * 100 if p["points"] % 100 else p["points"] + 100
-    return {"points": p["points"], "next_reward_at": nxt, "to_next": nxt - p["points"], "week": wk["days"],
+    return {"points": p["points"], "milestones": care.milestones(p["points"]), "week": wk["days"],
             "streak": streak, "encouragement": care.encouragement(streak), "earn": [{"label": "Scan a medicine", "points": care.POINTS["scan"], "icon": "camera"},
                                        {"label": "Finish a quick check", "points": care.POINTS["quickcheck"], "icon": "check"},
                                        {"label": "Ask for help", "points": care.POINTS["ask"], "icon": "question"},

@@ -100,6 +100,7 @@ export interface StaffPatient {
   messages: Message[]; templates: string[];
 }
 export interface Rewards {
-  points: number; next_reward_at: number; to_next: number; streak: number; encouragement: string; week: Day[];
+  points: number; streak: number; encouragement: string; week: Day[];
+  milestones: { badges: { points: number; name: string; icon: string; earned: boolean }[]; next: { points: number; name: string; icon: string } | null; to_next: number; progress: number };
   earn: { label: string; points: number; icon: string }[];
 }

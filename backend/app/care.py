@@ -122,6 +122,24 @@ def streak(patient_id: int) -> int:
     return n
 
 
+# Points mark milestones (badges with kind words). Nothing to spend yet; vouchers could come with a partner.
+MILESTONES = [(100, "Getting started", "🌱"), (250, "Steady habit", "🌿"), (500, "Medicine champion", "🏅"),
+              (1000, "Dosely star", "🌟")]
+
+
+def milestones(points: int) -> dict:
+    badges = [{"points": p, "name": n, "icon": i, "earned": points >= p} for p, n, i in MILESTONES]
+    nxt = next((b for b in badges if not b["earned"]), None)
+    prev = max([b["points"] for b in badges if b["earned"]], default=0)
+    if nxt:
+        span = nxt["points"] - prev
+        progress = (points - prev) / span if span else 1
+    else:
+        progress = 1
+    return {"badges": badges, "next": nxt, "to_next": (nxt["points"] - points) if nxt else 0,
+            "progress": round(max(0, min(1, progress)), 3)}
+
+
 def encouragement(n: int) -> str:
     """Kind words only. Never mentions missed doses, never makes anyone feel guilty."""
     if n >= 7:

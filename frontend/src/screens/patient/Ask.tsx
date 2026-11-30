@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { get, PATIENT_ID, postForm, Thread } from "../../api";
 import { Camera, Check, Dots, Keyboard, Mark, Mic, Phone, Pill } from "../../components/Icons";
-import { BackHeader, Screen } from "../../components/Layout";
-import { canListen, initials, listen } from "../../util";
+import { BackHeader, Screen, TeamAvatars } from "../../components/Layout";
+import { canListen, listen } from "../../util";
 
 const TOPICS = [
   { id: "how_to_take", title: "How to take it", sub: "Time, food, how much", icon: <Pill size={36} /> },
@@ -54,12 +54,12 @@ export default function Ask() {
   const ph = info?.pharmacist;
   return (
     <Screen theme="teal">
-      <BackHeader caption="Ask your pharmacist" title="Ask my pharmacist" />
+      <BackHeader caption="Ask your care team" title="Ask my care team" />
       {ph && (
         <div className="card row">
-          <span className="avatar">{initials(ph.name)}</span>
+          <TeamAvatars names={ph.team.map((t) => t.name)} size={44} />
           <div className="grow">
-            <div className="t">{ph.name}</div>
+            <div className="t">Your care team</div>
             <span className={`online ${ph.open ? "" : "off"}`}>{ph.open ? `Online until ${ph.close_hour > 12 ? ph.close_hour - 12 : ph.close_hour} PM` : `Replies from ${ph.open_hour} AM`}</span>
           </div>
         </div>
@@ -97,7 +97,7 @@ export default function Ask() {
       {error && <div className="error">{error}</div>}
 
       <div className="sticky-bottom">
-        <button className="btn primary" disabled={busy || (!text.trim() && !photo)} onClick={send}>Send to {ph?.name ?? "pharmacist"}</button>
+        <button className="btn primary" disabled={busy || (!text.trim() && !photo)} onClick={send}>Send to my care team</button>
       </div>
     </Screen>
   );

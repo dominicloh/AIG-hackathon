@@ -59,10 +59,11 @@ export interface TimelineEntry {
   medication_id: number; drug_name: string; strength: string; dose_amount: string; timing: string | null;
   slot: string; slot_label: string; time: string; status: "taken" | "missed" | "due" | "upcoming";
 }
-export interface Pharmacist { id: number; name: string; title: string; open: boolean; open_hour: number; close_hour: number }
+export interface Staff { id: number; name: string; title: string }
+export interface Pharmacist { id: number; name: string; title: string; team: Staff[]; open: boolean; open_hour: number; close_hour: number }
 export interface Home {
   patient: { id: number; name: string; short_name: string; points: number };
-  pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string } | null;
+  pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string; sender_name: string | null; sender_role: string | null } | null;
   now: string; date: string; timeline: TimelineEntry[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
 }
 export interface Medication {
@@ -80,6 +81,7 @@ export interface Message {
   id: number; patient_id: number; sender: "patient" | "pharmacist"; kind: string; topic: string | null; text: string;
   created_at: string; seen_at: string | null; answer: string | null; has_image: boolean; after_hours: number;
   status?: "sent" | "seen" | "answered";
+  sender_name?: string | null; sender_role?: string | null;
 }
 export interface Thread { pharmacist: Pharmacist; emergency_number: string; messages: Message[] }
 export interface Alert { id: number; patient_id: number; kind: string; priority: number; title: string; detail: string; created_at: string }
@@ -91,7 +93,7 @@ export interface Dashboard {
 }
 export interface StaffPatient {
   patient: { id: number; name: string; short_name: string; phone: string; share_adherence: number };
-  alerts: Alert[]; medications: Medication[]; week: { days: Day[]; taken: number; expected: number; missed: number };
+  team: Staff[]; alerts: Alert[]; medications: Medication[]; week: { days: Day[]; taken: number; expected: number; missed: number };
   messages: Message[]; templates: string[];
 }
 export interface Rewards {

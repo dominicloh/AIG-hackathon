@@ -34,7 +34,9 @@ def seed():
         for t in ["settings", "pharmacists", "patients", "scans", "medications", "doses", "quickchecks",
                   "messages", "alerts"]:
             c.execute(f"DELETE FROM {t}")
-        c.execute("INSERT INTO pharmacists (id, name, title, phone) VALUES (1, 'Ms Lim', 'Pharmacist', '+6560000000')")
+        # The care team. Patients see "my care team"; each reply shows who sent it and their role.
+        for sid, name, title in [(1, "Ms Lim", "Pharmacist"), (2, "Nurse Aisha", "Nurse"), (3, "Dr Tan", "Doctor")]:
+            c.execute("INSERT INTO pharmacists (id, name, title, phone) VALUES (?, ?, ?, '+6560000000')", (sid, name, title))
         pts = [(1, "Mary Thomas", "Mary", "+6590000001", 240),
                (2, "Mr Rajan", "Rajan", "+6590000002", 80),
                (3, "Mdm Fatimah Ali", "Fatimah", "+6590000003", 120),

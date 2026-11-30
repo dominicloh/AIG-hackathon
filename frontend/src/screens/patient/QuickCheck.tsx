@@ -115,7 +115,7 @@ export default function QuickCheck() {
         </button>
       )}
       {heard && !feedback && <p className="note">You said “{heard}”. {matchSpoken(heard, q) ? "" : "Please tap your answer."}</p>}
-      {!feedback && <p className="note">There's no wrong answer here. It helps your pharmacist know what to explain.</p>}
+      {!feedback && <p className="note">There's no wrong answer here. It helps your care team know what to explain.</p>}
 
       {feedback && (
         <div className="sticky-bottom">
@@ -180,7 +180,7 @@ function Summary({ med, qs, results, passed, onDone }: { med: Medication | null;
           {passed ? <Check size={76} color="#22A06B" /> : <span className="big" style={{ fontSize: 56 }}>{right}/{results.length}</span>}
         </div>
         <h2>{passed ? `You know how to take ${med?.drug_name ?? "it"}` : "Thanks for checking"}</h2>
-        <p className="sub">{passed ? "Your pharmacist can see you did the check." : "Your pharmacist has been told, and may message you to explain."}</p>
+        <p className="sub">{passed ? "Your care team can see you did the check." : "Your care team has been told, and may message you to explain."}</p>
         <span className="chip" style={{ color: "#111" }}><Star /> +10 points</span>
       </section>
 
@@ -204,7 +204,7 @@ function Summary({ med, qs, results, passed, onDone }: { med: Medication | null;
       <div className="sticky-bottom">
         {!passed && (
           <Link to={`/ask?topic=how_to_take&text=${encodeURIComponent(`I'm not sure how to take ${med?.drug_name ?? "my medicine"}.`)}`} className="btn outline">
-            <Chat color="#111" size={24} /> Ask my pharmacist
+            <Chat color="#111" size={24} /> Ask my care team
           </Link>
         )}
         <button className="btn primary" onClick={onDone}>Done</button>

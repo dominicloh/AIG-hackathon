@@ -91,7 +91,7 @@ export default function Confirm() {
         <Tile k="route" label="How" value={val("route")} state={state("route")} reason={f.route.reason} icon={<Glass size={40} />} onTap={setEditing} />
         <Tile k="frequency" label="How often" value={val("frequency")} state={state("frequency")} reason={f.frequency.reason} icon={<Moon size={36} />} onTap={setEditing} />
       </div>
-      <p className="note">{anyAmber ? "Tap a yellow box to fill it in, or leave it and your pharmacist will check." : "Tap any box to change it."}</p>
+      <p className="note">{anyAmber ? "Tap a yellow box to fill it in, or leave it and your care team will check." : "Tap any box to change it."}</p>
       {scan.warnings.length > 0 && (
         <div className="card"><div className="t" style={{ fontSize: 16 }}>Label warnings</div>
           {scan.warnings.map((w) => <div key={w} className="s">• {w}</div>)}</div>
@@ -148,7 +148,7 @@ function Editor({ k, current, onPick, onClose }: { k: Key | "drug_name"; current
         {c.options.map((o) => (
           <button key={o} className={`opt ${o === current ? "on" : ""}`} onClick={() => onPick(o)}>{o}</button>
         ))}
-        <button className="opt" onClick={() => onPick(NOT_SURE)}>I'm not sure: ask my pharmacist</button>
+        <button className="opt" onClick={() => onPick(NOT_SURE)}>I'm not sure: ask my care team</button>
       </div>
     </div>
   );

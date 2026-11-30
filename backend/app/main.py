@@ -28,10 +28,19 @@ def _patient(pid: int) -> dict:
     return p
 
 
+def _team() -> list[dict]:
+    return db.q("SELECT id, name, title FROM pharmacists ORDER BY id")
+
+
+def _staff(staff_id: int | None) -> dict:
+    return db.q1("SELECT id, name, title FROM pharmacists WHERE id=?", (staff_id or 1,)) or _team()[0]
+
+
 def _pharmacist(pid: int) -> dict:
+    """The patient's care team (kept under the old key name). Patients see the team, not one person."""
     p = _patient(pid)
     ph = db.q1("SELECT id, name, title FROM pharmacists WHERE id=?", (p["pharmacist_id"],))
-    return {**ph, "open": clock.pharmacy_open(), "open_hour": config.PHARMACY_OPEN_HOUR,
+    return {**ph, "team": _team(), "open": clock.pharmacy_open(), "open_hour": config.PHARMACY_OPEN_HOUR,
             "close_hour": config.PHARMACY_CLOSE_HOUR}
 
 
@@ -145,7 +154,7 @@ def home(pid: int):
     p = _patient(pid)
     unread = db.q1("SELECT COUNT(*) n FROM messages WHERE patient_id=? AND sender='pharmacist' AND seen_at IS NULL",
                    (pid,))["n"]
-    last = db.q1("SELECT kind, text FROM messages WHERE patient_id=? AND sender='pharmacist' ORDER BY id DESC LIMIT 1",
+    last = db.q1("SELECT kind, text, sender_name, sender_role FROM messages WHERE patient_id=? AND sender='pharmacist' ORDER BY id DESC LIMIT 1",
                  (pid,))
     return {"patient": {"id": p["id"], "name": p["name"], "short_name": p["short_name"], "points": p["points"]},
             "pharmacist": _pharmacist(pid), "unread": unread, "last_from_pharmacist": last,
@@ -387,7 +396,7 @@ def staff_patient(pid: int):
             m["quickcheck"] = {"passed": bool(qc["passed"]), "correct": sum(r["result"] == "correct" for r in res),
                                "total": len(res), "at": qc["created_at"], "results": res}
     alerts = care.open_alerts(pid)
-    return {"patient": {k: p[k] for k in ("id", "name", "short_name", "phone", "share_adherence")},
+    return {"patient": {k: p[k] for k in ("id", "name", "short_name", "phone", "share_adherence")}, "team": _team(),
             "alerts": alerts, "medications": meds, "week": care.week_view(pid), "messages": _thread(pid),
             "templates": reply_templates(alerts, meds)}
 
@@ -401,7 +410,7 @@ def reply_templates(alerts: list[dict], meds: list[dict]) -> list[str]:
     kinds = {a["kind"] for a in alerts}
     t = []
     if "unwell" in kinds:
-        t += ["Please call the pharmacy now so we can talk it through.",
+        t += ["Please call us now so we can talk it through.",
               f"If you feel very unwell, call {config.EMERGENCY_NUMBER} now."]
     if "missed" in kinds or "checkin" in kinds:
         t += ["I noticed some missed doses. Is anything making it hard to take?",
@@ -410,7 +419,7 @@ def reply_templates(alerts: list[dict], meds: list[dict]) -> list[str]:
         t += [f"{m['drug_name']}: take it once a day. I've updated your schedule."]
     if instr:
         t.append(instr)
-    t += ["Please come to the pharmacy so we can check together.", "Yes, that's right. Keep going!"]
+    t += ["Please come in so we can check together.", "Yes, that's right. Keep going!"]
     seen, out = set(), []
     for x in t:
         if x not in seen:
@@ -421,6 +430,7 @@ def reply_templates(alerts: list[dict], meds: list[dict]) -> list[str]:
 
 class ReplyBody(BaseModel):
     text: str
+    staff_id: int | None = None   # who on the care team is replying
 
 
 @app.post("/api/staff/patients/{pid}/reply")
@@ -429,25 +439,34 @@ def staff_reply(pid: int, body: ReplyBody):
     text = body.text.strip()[:1000]
     if not text:
         raise HTTPException(400, "empty reply")
+    st = _staff(body.staff_id)
     with db.tx() as c:
-        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at) VALUES (?,?,?,?,?,?)",
-                  (pid, "pharmacist", "text", None, text, clock.iso()))
+        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at, sender_name, sender_role) "
+                  "VALUES (?,?,?,?,?,?,?,?)", (pid, "pharmacist", "text", None, text, clock.iso(), st["name"], st["title"]))
     care.resolve_alerts(pid, ["question", "unwell", "label", "quickcheck"])
     return staff_patient(pid)
 
 
 class CheckinBody(BaseModel):
     text: str = "Did you take your medicine last night?"
+    staff_id: int | None = None
 
 
 @app.post("/api/staff/patients/{pid}/checkin")
 def staff_checkin(pid: int, body: CheckinBody):
     _patient(pid)
+    st = _staff(body.staff_id)
     with db.tx() as c:
-        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at) VALUES (?,?,?,?,?,?)",
-                  (pid, "pharmacist", "checkin", None, body.text.strip()[:300], clock.iso()))
+        c.execute("INSERT INTO messages (patient_id, sender, kind, topic, text, created_at, sender_name, sender_role) "
+                  "VALUES (?,?,?,?,?,?,?,?)", (pid, "pharmacist", "checkin", None, body.text.strip()[:300], clock.iso(),
+                                               st["name"], st["title"]))
     care.resolve_alerts(pid, ["missed"])
     return staff_patient(pid)
+
+
+@app.get("/api/staff/team")
+def staff_team():
+    return _team()
 
 
 @app.post("/api/staff/alerts/{aid}/resolve")

@@ -26,7 +26,7 @@ def test_explain_languages():
     assert e["instruction"] == "Take 1 tablet before bedtime."
     assert "blood pressure" in e["purpose"]
     assert explain.explain(MED, "zh")["instruction"] == "每次服用1片，睡前服用。"
-    assert explain.explain({**MED, "drug_name": "Unknownium"}, "en")["purpose"].startswith("Ask your pharmacist")
+    assert explain.explain({**MED, "drug_name": "Unknownium"}, "en")["purpose"].startswith("Ask your care team")
 
 
 def test_answer_one_question(client):

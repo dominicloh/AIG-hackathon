@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { get, Message, PATIENT_ID, post, postForm, Thread, url } from "../../api";
 import { Check, Clock, Mic, Moon, Phone, Speaker } from "../../components/Icons";
-import { BackHeader, Nav, Screen, usePoll } from "../../components/Layout";
-import { canListen, initials, listen, sgTime, speak } from "../../util";
+import { BackHeader, Nav, Screen, TeamAvatars, usePoll } from "../../components/Layout";
+import { canListen, listen, sgTime, speak } from "../../util";
 
 export default function Messages() {
   const [data, setData] = useState<Thread | null>(null);
@@ -44,13 +44,13 @@ export default function Messages() {
 
   return (
     <Screen theme="teal" nav>
-      <BackHeader caption={waitingAfterHours ? "Messages · After hours" : "Messages"} title={ph?.name ?? "Pharmacist"} to="/"
-        right={ph && <span className="avatar">{initials(ph.name)}</span>} />
+      <BackHeader caption={waitingAfterHours ? "Messages · After hours" : "Messages"} title="My care team" to="/"
+        right={ph && <TeamAvatars names={ph.team.map((t) => t.name)} size={38} />} />
 
       {msgs.length === 0 && (
         <div className="card center" style={{ padding: 28 }}>
           <div className="t">No messages yet</div>
-          <div className="s">Ask {ph?.name ?? "your pharmacist"} anything about your medicine.</div>
+          <div className="s">Ask your care team anything about your medicine.</div>
           <Link to="/ask" className="btn primary">Ask a question</Link>
         </div>
       )}
@@ -62,7 +62,7 @@ export default function Messages() {
       {waitingAfterHours && (
         <div className="banner amber">
           <Moon size={30} color="#8A4F00" />
-          <div><div className="t">The pharmacy is closed</div><div className="s">{ph?.name} will reply from {ph?.open_hour} AM.</div></div>
+          <div><div className="t">Your care team is away</div><div className="s">They will reply from {ph?.open_hour} AM.</div></div>
         </div>
       )}
       {unwell && (
@@ -72,8 +72,8 @@ export default function Messages() {
           <a href={`tel:${data?.emergency_number}`} className="btn white"><Phone /> Call {data?.emergency_number}</a>
         </section>
       )}
-      {unwell && <p className="note">Your message is marked “unwell” so {ph?.name} sees it first.</p>}
-      <p className="note">Replies come from your pharmacist, not a robot.</p>
+      {unwell && <p className="note">Your message is marked “unwell” so your care team sees it first.</p>}
+      <p className="note">Replies come from real people in your care team, not a robot.</p>
       <div ref={end} />
 
       <div className="sticky-bottom" style={{ bottom: 96, background: "none" }}>
@@ -102,7 +102,7 @@ function Bubble({ m, onAnswer }: { m: Message; onAnswer: (m: Message, a: "yes" |
         </div>
         <div className="meta right">
           {m.status === "sent" ? <Clock /> : <Check size={14} />}
-          {m.status === "sent" ? (m.after_hours ? "Sent · saved for your pharmacist" : "Sent") : m.status === "seen" ? "Seen" : "Answered"} · {sgTime(m.created_at)}
+          {m.status === "sent" ? (m.after_hours ? "Sent · saved for your care team" : "Sent") : m.status === "seen" ? "Seen" : "Answered"} · {sgTime(m.created_at)}
         </div>
       </>
     );
@@ -110,7 +110,7 @@ function Bubble({ m, onAnswer }: { m: Message; onAnswer: (m: Message, a: "yes" |
   if (m.kind === "checkin") {
     return (
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div className="caption" style={{ color: "#8A4F00" }}>● Check-in from your pharmacist</div>
+        <div className="caption" style={{ color: "#8A4F00" }}>● Check-in from {m.sender_name ?? "your care team"}</div>
         <div className="t" style={{ fontSize: 21 }}>{m.text}</div>
         {m.answer ? (
           <span className={`tag ${m.answer === "yes" ? "green" : "amber"}`} style={{ alignSelf: "flex-start" }}>
@@ -128,7 +128,7 @@ function Bubble({ m, onAnswer }: { m: Message; onAnswer: (m: Message, a: "yes" |
   return (
     <>
       <div className="bubble them">
-        <div className="who">Pharmacist</div>
+        <div className="who">{m.sender_name ? `${m.sender_name} · ${m.sender_role}` : "Your care team"}</div>
         {m.text}
         <button onClick={() => speak(m.text)} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "#55555B", fontWeight: 700 }}>
           <Speaker size={16} color="#55555B" /> Read aloud

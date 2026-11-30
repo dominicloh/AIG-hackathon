@@ -71,7 +71,7 @@ export function Nav({ unread = 0 }: { unread?: number }) {
           <Chat size={28} color={pathname === "/messages" ? "#111" : "#6B6B72"} />
           {!!unread && <span className="count">{unread}</span>}
         </span>
-        Pharmacist
+        Care team
       </Link>
     </nav>
   );
@@ -100,4 +100,17 @@ export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
 export function useToast() {
   const [text, setText] = useState<string | null>(null);
   return { toast: text ? <Toast text={text} onDone={() => setText(null)} /> : null, show: setText };
+}
+
+/** Overlapping initials of the care team, e.g. for "My care team". */
+export function TeamAvatars({ names, size = 40 }: { names: string[]; size?: number }) {
+  const ini = (n: string) => n.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const colors = ["#D2F0EB", "#E0E7FF", "#FEF3C7"];
+  return (
+    <span style={{ display: "inline-flex", flex: "none" }} aria-hidden>
+      {names.slice(0, 3).map((n, i) => (
+        <span key={n} className="avatar" style={{ width: size, height: size, fontSize: size * 0.36, background: colors[i % 3], border: "2.5px solid #fff", marginLeft: i ? -size * 0.3 : 0 }}>{ini(n)}</span>
+      ))}
+    </span>
+  );
 }

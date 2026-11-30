@@ -63,3 +63,12 @@ def test_unwell_is_top_priority(client):
     client.post("/api/patients/4/messages", data={"text": "I feel dizzy", "topic": "unwell"})
     dash = client.get("/api/staff/dashboard").json()
     assert dash["attention"][0]["id"] == 4
+
+
+def test_reply_shows_who_on_the_care_team(client):
+    client.post("/api/patients/1/messages", data={"text": "I feel dizzy", "topic": "unwell"})
+    team = client.get("/api/staff/team").json()
+    doctor = next(t for t in team if t["title"] == "Doctor")
+    client.post("/api/staff/patients/1/reply", json={"text": "Please come in today.", "staff_id": doctor["id"]})
+    last = client.get("/api/patients/1/messages").json()["messages"][-1]
+    assert (last["sender_name"], last["sender_role"]) == (doctor["name"], "Doctor")

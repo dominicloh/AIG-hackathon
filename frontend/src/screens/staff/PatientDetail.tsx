@@ -9,7 +9,7 @@ const KIND_LABEL: Record<string, string> = {
   unwell: "Feels unwell", question: "Question", quickcheck: "Quick check", missed: "Missed doses", label: "Label", checkin: "Check-in",
 };
 
-/** Pharmacist: one patient's alert, label, week, conversation, and one-tap replies. */
+/** Care team (staff): one patient's alert, label, week, conversation, and one-tap replies. */
 export default function PatientDetail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -17,6 +17,8 @@ export default function PatientDetail() {
   const [pick, setPick] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
+  // Who on the care team is replying. Remembered on this device.
+  const [asId, setAsId] = useState<number>(() => Number(localStorage.getItem("dosely.staff") || 1));
   const { toast, show } = useToast();
   const load = () => get<StaffPatient>(`/api/staff/patients/${id}`).then(setD);
   usePoll(load, 5000, [id]);
@@ -97,6 +99,7 @@ export default function PatientDetail() {
           <div className="thread">
             {d.messages.slice(-4).map((m) => (
               <div key={m.id} className={`bubble ${m.sender === "pharmacist" ? "me" : "them"}`} style={{ fontSize: 15 }}>
+                {m.sender === "pharmacist" && m.sender_name && <div className="who" style={{ color: "inherit", opacity: 0.8 }}>{m.sender_name} · {m.sender_role}</div>}
                 {m.kind === "checkin" && <div className="who" style={{ color: "inherit", opacity: 0.8 }}>Check-in{m.answer ? ` · answered “${m.answer === "yes" ? "Yes" : "Not yet"}”` : ""}</div>}
                 {m.has_image && <img src={url(`/api/messages/${m.id}/image.jpg`)} alt="" style={{ width: "100%", borderRadius: 12 }} />}
                 {m.text}
@@ -107,6 +110,15 @@ export default function PatientDetail() {
       )}
 
       <div className="section-title">Reply with one tap</div>
+      <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+        <span className="s" style={{ marginTop: 0 }}>Reply as</span>
+        {d.team.map((t) => (
+          <button key={t.id} className={`pill ${asId === t.id ? "on" : ""}`} style={{ height: 38, padding: "0 14px", fontSize: 14 }}
+            onClick={() => { setAsId(t.id); localStorage.setItem("dosely.staff", String(t.id)); }}>
+            {t.name} · {t.title}
+          </button>
+        ))}
+      </div>
       {d.templates.map((t) => (
         <button key={t} className={`answer ${pick === t && !custom ? "selected" : ""}`} style={{ minHeight: 56, padding: "12px 18px" }} onClick={() => { setPick(t); setCustom(""); }}>
           <span className="grow" style={{ fontSize: 16, fontWeight: 600 }}>{t}</span>
@@ -118,12 +130,12 @@ export default function PatientDetail() {
 
       <div className="btn-row">
         <button className="btn outline small" style={{ flex: 1, height: 48 }} disabled={busy}
-          onClick={() => act(`/api/staff/patients/${id}/checkin`, {}, "Check-in sent")}>Send check-in</button>
+          onClick={() => act(`/api/staff/patients/${id}/checkin`, { staff_id: asId }, "Check-in sent")}>Send check-in</button>
         <a className="btn outline small" style={{ flex: 1, height: 48 }} href={`tel:${d.patient.phone}`}>Call</a>
       </div>
       <div className="sticky-bottom">
         <button className="btn primary" disabled={!reply || busy}
-          onClick={() => act(`/api/staff/patients/${id}/reply`, { text: reply }, "Reply sent").then(() => setTimeout(() => nav("/staff"), 900))}>
+          onClick={() => act(`/api/staff/patients/${id}/reply`, { text: reply, staff_id: asId }, "Reply sent").then(() => setTimeout(() => nav("/staff"), 900))}>
           Send reply
         </button>
       </div>

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS quickchecks (
 );
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY, patient_id INTEGER, sender TEXT, kind TEXT, topic TEXT, text TEXT,
-  created_at TEXT, seen_at TEXT, answer TEXT, image BLOB, after_hours INTEGER DEFAULT 0
+  created_at TEXT, seen_at TEXT, answer TEXT, image BLOB, after_hours INTEGER DEFAULT 0,
+  sender_name TEXT, sender_role TEXT
 );
 CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY, patient_id INTEGER, kind TEXT, priority INTEGER, title TEXT, detail TEXT,
@@ -53,6 +54,12 @@ def conn() -> sqlite3.Connection:
         _conn = sqlite3.connect(config.DB_PATH, check_same_thread=False)
         _conn.row_factory = sqlite3.Row
         _conn.executescript(SCHEMA)
+        # Databases made before care-team roles existed: add the new columns.
+        for col in ("sender_name", "sender_role"):
+            try:
+                _conn.execute(f"ALTER TABLE messages ADD COLUMN {col} TEXT")
+            except sqlite3.OperationalError:
+                pass
     return _conn
 
 

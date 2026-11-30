@@ -36,10 +36,10 @@ PURPOSE = {
              "zh": "这种药通常用来减少胃酸。",
              "ms": "Ubat ini biasanya digunakan untuk mengurangkan asid perut.",
              "ta": "இந்த மருந்து பொதுவாக வயிற்று அமிலத்தைக் குறைக்கப் பயன்படுகிறது."},
-    None: {"en": "Ask your pharmacist what this medicine is for.",
-           "zh": "请向药剂师询问这种药的用途。",
-           "ms": "Tanya ahli farmasi anda untuk apa ubat ini.",
-           "ta": "இந்த மருந்து எதற்காக என்று உங்கள் மருந்தாளரிடம் கேளுங்கள்."},
+    None: {"en": "Ask your care team what this medicine is for.",
+           "zh": "请向您的医护团队询问这种药的用途。",
+           "ms": "Tanya pasukan penjagaan anda untuk apa ubat ini.",
+           "ta": "இந்த மருந்து எதற்காக என்று உங்கள் பராமரிப்புக் குழுவிடம் கேளுங்கள்."},
 }
 
 WHEN = {
@@ -54,13 +54,13 @@ AND = {"en": " and ", "zh": "和", "ms": " dan ", "ta": " மற்றும் 
 
 LINES = {
     "en": {"take": "Take {dose} {when}.", "food_with": "Take it with food.", "food_empty": "Take it on an empty stomach.",
-           "ask": "Not sure? Ask your pharmacist."},
+           "ask": "Not sure? Ask your care team."},
     "zh": {"take": "每次服用{dose}，{when}服用。", "food_with": "请与食物一起服用。", "food_empty": "请空腹服用。",
-           "ask": "不确定吗？请问您的药剂师。"},
+           "ask": "不确定吗？请问您的医护团队。"},
     "ms": {"take": "Ambil {dose} {when}.", "food_with": "Ambil bersama makanan.", "food_empty": "Ambil semasa perut kosong.",
-           "ask": "Tidak pasti? Tanya ahli farmasi anda."},
+           "ask": "Tidak pasti? Tanya pasukan penjagaan anda."},
     "ta": {"take": "{when} {dose} எடுத்துக்கொள்ளுங்கள்.", "food_with": "உணவுடன் எடுத்துக்கொள்ளுங்கள்.",
-           "food_empty": "வெறும் வயிற்றில் எடுத்துக்கொள்ளுங்கள்.", "ask": "சந்தேகமா? உங்கள் மருந்தாளரிடம் கேளுங்கள்."},
+           "food_empty": "வெறும் வயிற்றில் எடுத்துக்கொள்ளுங்கள்.", "ask": "சந்தேகமா? உங்கள் பராமரிப்புக் குழுவிடம் கேளுங்கள்."},
 }
 
 FORM_WORD = {

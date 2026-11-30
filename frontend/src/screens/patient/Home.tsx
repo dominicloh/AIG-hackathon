@@ -82,11 +82,11 @@ export default function Home() {
             {data.unread > 0 && <span className="count">{data.unread}</span>}
           </span>
           <span className="grow">
-            <div className="t">Ask my pharmacist</div>
+            <div className="t">Ask my care team</div>
             <div className="s">
               {data.unread > 0 && data.last_from_pharmacist
-                ? `${data.pharmacist.name} sent ${data.last_from_pharmacist.kind === "checkin" ? "a check-in" : "a message"}`
-                : data.pharmacist.open ? `${data.pharmacist.name} is online now` : "Leave a message, any time"}
+                ? `${data.last_from_pharmacist.sender_name ?? "Your care team"} sent ${data.last_from_pharmacist.kind === "checkin" ? "a check-in" : "a message"}`
+                : data.pharmacist.open ? "Your care team is online now" : "Leave a message, any time"}
             </div>
           </span>
           <Chevron />

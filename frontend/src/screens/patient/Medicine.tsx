@@ -78,7 +78,7 @@ export default function Medicine() {
         </>
       )}
       {med?.unclear.length ? (
-        <div className="banner amber"><div><div className="t">Your pharmacist will check this label</div>
+        <div className="banner amber"><div><div className="t">Your care team will check this label</div>
           <div className="s">The label did not say {med.unclear.map((u) => ({ frequency: "how often", dose_amount: "how much", timing: "when" }[u] ?? u)).join(", ")}. We used the closest time for now.</div></div></div>
       ) : null}
 

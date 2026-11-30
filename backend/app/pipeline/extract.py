@@ -78,13 +78,17 @@ class ExtractError(Exception):
     pass
 
 
-def extract_openai(jpeg: bytes) -> dict:
-    if not config.OPENAI_API_KEY:
-        raise ExtractError("OPENAI_API_KEY is not set")
+def uses_temperature(model: str) -> bool:
+    """Older models (gpt-4o, gpt-4.1...) accept temperature=0. The GPT-5 family and newer reasoning models
+    reject any temperature except the default, so we leave it out for them."""
+    m = model.lower()
+    return m.startswith(("gpt-4", "gpt-3.5", "chatgpt-4o"))
+
+
+def build_request(jpeg: bytes, model: str) -> dict:
     b64 = base64.b64encode(jpeg).decode()
     body = {
-        "model": config.OPENAI_MODEL,
-        "temperature": 0,
+        "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": [
@@ -95,6 +99,17 @@ def extract_openai(jpeg: bytes) -> dict:
         "response_format": {"type": "json_schema",
                             "json_schema": {"name": "medicine_label", "strict": True, "schema": SCHEMA}},
     }
+    if uses_temperature(model):
+        body["temperature"] = 0
+    elif config.OPENAI_REASONING_EFFORT:
+        body["reasoning_effort"] = config.OPENAI_REASONING_EFFORT
+    return body
+
+
+def extract_openai(jpeg: bytes) -> dict:
+    if not config.OPENAI_API_KEY:
+        raise ExtractError("OPENAI_API_KEY is not set")
+    body = build_request(jpeg, config.OPENAI_MODEL)
     try:
         r = httpx.post("https://api.openai.com/v1/chat/completions", json=body, timeout=60,
                        headers={"Authorization": f"Bearer {config.OPENAI_API_KEY}"})
@@ -104,11 +119,14 @@ def extract_openai(jpeg: bytes) -> dict:
         # Only pass on OpenAI's short error code (e.g. invalid_api_key), never the full body.
         code = ""
         try:
-            code = (r.json().get("error") or {}).get("code") or (r.json().get("error") or {}).get("type") or ""
+            err = r.json().get("error") or {}
+            code = err.get("code") or err.get("type") or ""
+            if err.get("param"):            # e.g. which setting the model rejected
+                code += f" ({err['param']})"
         except ValueError:
             pass
         hint = {"invalid_api_key": "the key is not valid", "insufficient_quota": "no credit left on the OpenAI account",
-                "model_not_found": "this key cannot use the model", "rate_limit_exceeded": "too many requests, wait a moment"}
+                "model_not_found": "this key cannot use the model; check OPENAI_MODEL", "rate_limit_exceeded": "too many requests, wait a moment"}
         raise ExtractError(f"model returned HTTP {r.status_code}" + (f": {hint.get(code, code)}" if code else ""))
     msg = r.json()["choices"][0]["message"]
     if msg.get("refusal"):

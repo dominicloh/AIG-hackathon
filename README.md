@@ -29,7 +29,7 @@ photo ─► 1 preprocess ─► 2 read ─► 3 check in code ─► 4 patient 
 ```
 
 1. **Preprocess** (`backend/app/pipeline/preprocess.py`): fixes rotation, downsizes, boosts contrast, sharpens; measures blur, darkness and glare so the app can ask for a retake.
-2. **Read** (`extract.py`): GPT-4o vision with a strict JSON schema. It must copy the label text word for word, fill each field only from printed words with quoted evidence, return null when something isn't printed, and redact the patient's name.
+2. **Read** (`extract.py`): an OpenAI vision model (GPT-4o by default; set `OPENAI_MODEL` to use a newer one) with a strict JSON schema. It must copy the label text word for word, fill each field only from printed words with quoted evidence, return null when something isn't printed, and redact the patient's name.
 3. **Check** (`validate.py`): the quoted evidence must really appear in the transcription (guards against invented fields); strength, dose and frequency are parsed and sanity-checked; low-confidence or unparseable fields are marked "check", missing ones "Not on label".
 4. **Confirm**: the patient checks every field. Anything left unclear is sent to the pharmacist.
 

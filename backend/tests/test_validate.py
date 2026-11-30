@@ -62,3 +62,11 @@ def test_name_that_is_only_a_strength_is_flagged():
     r = v.check(raw)
     assert r["fields"]["drug_name"]["status"] == "check" and r["fields"]["drug_name"]["value"] is None
     assert r["fields"]["strength"]["value"] == "50 mcg"
+
+
+def test_request_fits_the_model():
+    from app.pipeline.extract import build_request
+    old = build_request(b"x", "gpt-4o")
+    new = build_request(b"x", "gpt-5.5")
+    assert old["temperature"] == 0 and "temperature" not in new
+    assert new["response_format"]["json_schema"]["strict"] is True

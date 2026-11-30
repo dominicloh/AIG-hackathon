@@ -17,7 +17,9 @@ load_dotenv(ENV_FILE, override=True)
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip().strip('"').strip("'")
 KEY_SOURCE = ".env" if ENV_FILE.exists() and "OPENAI_API_KEY" in ENV_FILE.read_text(encoding="utf-8", errors="ignore") else (
     "system" if _SYSTEM_KEY else "none")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o").strip()
+# Only for reasoning models (the GPT-5 family and newer): low / medium / high. Empty = the model's default.
+OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip().lower()
 
 # "openai" uses the vision model; "stub" returns a fixed sample label (for offline development and tests).
 # An empty EXTRACTOR= line (as in .env.example) counts as "not set".

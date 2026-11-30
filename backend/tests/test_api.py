@@ -149,3 +149,11 @@ def test_sharing_off_hides_dose_history(client):
     d = client.get("/api/staff/patients/2").json()
     assert d["week"] is None and not any(a["kind"] == "missed" for a in d["alerts"])
     assert client.get("/api/patients/2/messages").json()["share_adherence"] is False
+
+
+def test_encouragement_is_kind(client):
+    from app import care
+    assert "7 days" in care.encouragement(7) and "missed" not in care.encouragement(0).lower()
+    h = client.get("/api/patients/4/home").json()   # Mdm Chen: all doses taken
+    assert h["streak"] >= 3 and "in a row" in h["encouragement"]
+    assert client.get("/api/patients/4/rewards").json()["encouragement"] == h["encouragement"]

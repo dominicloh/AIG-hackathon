@@ -27,6 +27,13 @@ export default function Rewards() {
         </div>
       </section>
 
+      {r && (
+        <div className="card row" style={{ background: "#FEF3E0", boxShadow: "none" }}>
+          <span style={{ fontSize: 30 }} aria-hidden>{r.streak >= 3 ? "🌟" : "🌱"}</span>
+          <span className="t" style={{ fontSize: 18 }}>{r.encouragement}</span>
+        </div>
+      )}
+
       <div className="section-title">This week <small>{r?.streak ? `${r.streak} days in a row` : ""}</small></div>
       <div className="card week">
         {r?.week.map((d) => {

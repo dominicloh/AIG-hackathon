@@ -109,6 +109,30 @@ def week_view(patient_id: int, days: int = 7) -> dict:
             "missed": sum(x["missed"] for x in out)}
 
 
+def streak(patient_id: int) -> int:
+    """Days in a row (up to today) on which every due dose was marked taken."""
+    n = 0
+    for d in reversed(week_view(patient_id)["days"]):
+        if d["is_today"] and d["expected"] == 0:
+            continue
+        if d["expected"] and d["missed"] == 0:
+            n += 1
+        else:
+            break
+    return n
+
+
+def encouragement(n: int) -> str:
+    """Kind words only. Never mentions missed doses, never makes anyone feel guilty."""
+    if n >= 7:
+        return f"{n} days in a row. That's a full week, wonderful!"
+    if n >= 3:
+        return f"{n} days in a row. You're doing great, keep it up!"
+    if n >= 1:
+        return "Good start. Every dose counts."
+    return "Every day is a fresh start. You've got this."
+
+
 def take_dose(medication_id: int, slot: str, d: date | None = None) -> bool:
     d = d or clock.today()
     med = get_med(medication_id)

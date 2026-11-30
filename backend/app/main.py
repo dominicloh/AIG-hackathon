@@ -158,7 +158,8 @@ def home(pid: int):
                  (pid,))
     return {"patient": {"id": p["id"], "name": p["name"], "short_name": p["short_name"], "points": p["points"]},
             "pharmacist": _pharmacist(pid), "unread": unread, "last_from_pharmacist": last,
-            "checks_due": checks_due(pid), "clinic": config.CLINIC_NAME, **care.today_view(pid)}
+            "checks_due": checks_due(pid), "clinic": config.CLINIC_NAME,
+            "streak": (s := care.streak(pid)), "encouragement": care.encouragement(s), **care.today_view(pid)}
 
 
 def checks_due(pid: int) -> list[dict]:
@@ -355,17 +356,10 @@ def quickcheck_post(mid: int, body: QuickBody):
 def rewards(pid: int):
     p = _patient(pid)
     wk = care.week_view(pid)
-    streak = 0
-    for d in reversed(wk["days"]):
-        if d["is_today"] and d["expected"] == 0:
-            continue
-        if d["expected"] and d["missed"] == 0:
-            streak += 1
-        else:
-            break
+    streak = care.streak(pid)
     nxt = (p["points"] // 100 + 1) * 100 if p["points"] % 100 else p["points"] + 100
     return {"points": p["points"], "next_reward_at": nxt, "to_next": nxt - p["points"], "week": wk["days"],
-            "streak": streak, "earn": [{"label": "Scan a medicine", "points": care.POINTS["scan"], "icon": "camera"},
+            "streak": streak, "encouragement": care.encouragement(streak), "earn": [{"label": "Scan a medicine", "points": care.POINTS["scan"], "icon": "camera"},
                                        {"label": "Finish a quick check", "points": care.POINTS["quickcheck"], "icon": "check"},
                                        {"label": "Ask for help", "points": care.POINTS["ask"], "icon": "question"},
                                        {"label": "Take a dose", "points": care.POINTS["dose"], "icon": "pill"}]}

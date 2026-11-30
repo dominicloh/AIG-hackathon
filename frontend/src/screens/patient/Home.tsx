@@ -93,7 +93,7 @@ export default function Home() {
           <span className="icon-circle" style={{ background: "#F3EFFE", fontSize: 26, fontWeight: 800, color: "#5B3FD0" }}>?</span>
           <span className="grow">
             <div className="t">Quick check: {data.checks_due[0].drug_name}</div>
-            <div className="s">{{ new: "2 short questions about your new medicine", retry: "Let's try again, it helps you remember", weekly: "A quick weekly check, under a minute" }[data.checks_due[0].reason]}</div>
+            <div className="s">{{ new: "2 short questions about this medicine", retry: "Let's try again, it helps you remember", weekly: "A quick weekly check, under a minute" }[data.checks_due[0].reason]}</div>
           </span>
           <Chevron />
         </Link>
@@ -139,7 +139,7 @@ export default function Home() {
       <Nav unread={data?.unread} />
       {undo && (
         <div className="undo-bar" role="status">
-          <Check size={22} /> Marked as taken · +{2 * undo.entries.length} points
+          <Check size={22} /> Nice work! +{2 * undo.entries.length} points
           <button onClick={undoTook}>Undo</button>
         </div>
       )}
@@ -226,7 +226,7 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
           <h2 className="grow">You've taken today's medicine</h2>
           <span className="hero-icon"><Check size={34} color="#22A06B" /></span>
         </div>
-        <p className="sub">See you tomorrow morning.</p>
+        <p className="sub">{data.encouragement}</p>
       </section>
     );
   }

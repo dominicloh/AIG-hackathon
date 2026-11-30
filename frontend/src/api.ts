@@ -64,6 +64,7 @@ export interface Pharmacist { id: number; name: string; title: string; team: Sta
 export interface Home {
   patient: { id: number; name: string; short_name: string; points: number };
   pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string; sender_name: string | null; sender_role: string | null } | null;
+  streak: number; encouragement: string;
   checks_due: { medication_id: number; drug_name: string; reason: "new" | "retry" | "weekly" }[]; clinic: string;
   now: string; date: string; timeline: TimelineEntry[];
   yesterday_unmarked: { medication_id: number; drug_name: string; dose_amount: string; slot: string; slot_label: string; time: string; date: string }[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
@@ -99,6 +100,6 @@ export interface StaffPatient {
   messages: Message[]; templates: string[];
 }
 export interface Rewards {
-  points: number; next_reward_at: number; to_next: number; streak: number; week: Day[];
+  points: number; next_reward_at: number; to_next: number; streak: number; encouragement: string; week: Day[];
   earn: { label: string; points: number; icon: string }[];
 }

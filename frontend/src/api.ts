@@ -2,7 +2,7 @@
 // In production set VITE_API_URL (on Vercel) to the backend address, e.g. https://dosely-api.onrender.com
 export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
-// The demo has one patient on the phone (Mary). Change with ?patient=2 once, it is remembered.
+// The demo has one patient on the phone (Ms Tan). Change with ?patient=2 once, it is remembered.
 function readPatientId(): number {
   try {
     const fromUrl = new URLSearchParams(location.search).get("patient");

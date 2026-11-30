@@ -35,9 +35,9 @@ def seed():
                   "messages", "alerts"]:
             c.execute(f"DELETE FROM {t}")
         # The care team. Patients see "my care team"; each reply shows who sent it and their role.
-        for sid, name, title in [(1, "Ms Lim", "Pharmacist"), (2, "Nurse Aisha", "Nurse"), (3, "Dr Tan", "Doctor")]:
+        for sid, name, title in [(1, "Ms Lim", "Pharmacist"), (2, "Nurse Aisha", "Nurse"), (3, "Dr Wong", "Doctor")]:
             c.execute("INSERT INTO pharmacists (id, name, title, phone) VALUES (?, ?, ?, '+6560000000')", (sid, name, title))
-        pts = [(1, "Mary Thomas", "Mary", "+6590000001", 240),
+        pts = [(1, "Ms Tan Li Ying", "Ms Tan", "+6590000001", 240),
                (2, "Mr Rajan", "Rajan", "+6590000002", 80),
                (3, "Mdm Fatimah Ali", "Fatimah", "+6590000003", 120),
                (4, "Mdm Chen", "Chen", "+6590000004", 310)]
@@ -45,7 +45,7 @@ def seed():
             c.execute("INSERT INTO patients (id, name, short_name, phone, pharmacist_id, points) VALUES (?,?,?,?,1,?)",
                       (pid, name, short, phone, points))
 
-        # Mary: the patient on the demo phone. One missed night three days ago.
+        # Ms Tan: the patient on the demo phone. One missed night three days ago.
         m = _med(c, 1, "Atenolol", "100 mg", "1 tablet", "Before bedtime", "Once a day", ["night"], 10)
         _doses(c, m, ["night"], 7, skip=(3,))
         # Mr Rajan: missed three mornings this week.

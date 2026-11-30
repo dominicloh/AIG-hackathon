@@ -38,10 +38,10 @@ def test_full_loop(client, label_jpeg):
 
 def test_missed_doses_raise_alert_after_one_more_day(client):
     dash = client.get("/api/staff/dashboard").json()
-    assert 1 not in [x["id"] for x in dash["attention"]]          # Mary: 1 miss so far
+    assert 1 not in [x["id"] for x in dash["attention"]]          # Ms Tan: 1 miss so far
     assert 2 in [x["id"] for x in dash["attention"]]              # Mr Rajan: 3 misses
     client.post("/api/demo/set-time?hour=20")
-    client.post("/api/demo/advance")                              # Mary skips tonight
+    client.post("/api/demo/advance")                              # Ms Tan skips tonight
     dash = client.get("/api/staff/dashboard").json()
     mary = next(x for x in dash["attention"] if x["id"] == 1)
     assert mary["alert"]["kind"] == "missed"
@@ -106,7 +106,7 @@ def test_quick_check_due_and_doctor_review(client):
 
 
 def test_mark_earlier_dose_and_undo(client):
-    # Mary's night dose: after midnight-ish of the next day it becomes "not marked"; mark it earlier, then undo.
+    # Ms Tan's night dose: after midnight-ish of the next day it becomes "not marked"; mark it earlier, then undo.
     client.post("/api/demo/set-time?hour=23&minute=55")
     home = client.get("/api/patients/1/home").json()
     night = next(e for e in home["timeline"] if e["slot"] == "night")

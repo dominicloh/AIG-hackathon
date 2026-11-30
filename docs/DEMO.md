@@ -17,7 +17,7 @@ Two screens: the **patient phone** (your Android, later shown in an iPhone frame
 | 3–6 s | Patient: Scan → Confirm | Shutter. "Reading your label…". Tiles appear; **How often** is amber "Not on label". |
 | 6–9 s | Patient: Learn | Tap **Listen** (it speaks), then **Next: quick check**. |
 | 9–12 s | Patient: Quick check | Choose **Morning** (wrong) → "Let's check together", right answer shown. |
-| 12–15 s | Pharmacist: Dashboard → Alert | Mary appears under "Needs attention". Open, tap a reply, **Send reply**. |
+| 12–15 s | Pharmacist: Dashboard → Alert | Ms Tan appears under "Needs attention". Open, tap a reply, **Send reply**. |
 | 15–18 s | Patient: Messages | Reply arrives; **Read aloud**. |
 | 18–20 s | Pharmacist: **+1 day** | Missed dose turns into an alert with the 7-day strip. End card. |
 

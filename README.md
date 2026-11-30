@@ -110,7 +110,7 @@ docs/      demo script, test labels
 ```
 
 ## Limits (honest list for Q&A)
-- Prototype only: no login; the phone is patient #1 (Mary Thomas, made up). Real use needs accounts, consent, and pairing with a pharmacy.
+- Prototype only: no login; the phone is patient #1 (Ms Tan Li Ying, made up). Real use needs accounts, consent, and pairing with a pharmacy.
 - Label photos are sent to OpenAI for reading. A real deployment needs a data agreement under PDPA, or an on-device reader, and name blurring before upload.
 - Chinese, Malay and Tamil text must be checked by native speakers and a pharmacist.
 - Reminders show in the app; real push notifications are not built.

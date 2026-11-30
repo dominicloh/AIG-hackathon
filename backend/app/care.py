@@ -67,7 +67,19 @@ def today_view(patient_id: int) -> dict:
     entries.sort(key=lambda e: (e["time"], e["drug_name"]))
     due = next((e for e in entries if e["status"] == "due"), None)
     nxt = next((e for e in entries if e["status"] == "upcoming"), None)
+    # Yesterday's doses not marked: often taken but not tapped (e.g. a bedtime dose noticed next morning).
+    y = d - timedelta(days=1)
+    yesterday = []
+    for m in active_meds(patient_id):
+        if m["start_date"] > y.isoformat():
+            continue
+        taken = taken_set(m["id"], y)
+        for s in m["slots"]:
+            if dose_status(m, y, s, taken, now) == "missed":
+                yesterday.append({"medication_id": m["id"], "drug_name": m["drug_name"], "dose_amount": m["dose_amount"],
+                                  "slot": s, "slot_label": SLOTS[s]["label"], "time": SLOTS[s]["time"], "date": y.isoformat()})
     return {"now": clock.iso(now), "date": d.isoformat(), "timeline": entries, "due": due, "next": nxt,
+            "yesterday_unmarked": yesterday,
             "all_done": bool(entries) and all(e["status"] in ("taken", "missed") for e in entries)}
 
 
@@ -107,6 +119,23 @@ def take_dose(medication_id: int, slot: str, d: date | None = None) -> bool:
                         (medication_id, d.isoformat(), slot, clock.iso()))
         if cur.rowcount:
             c.execute("UPDATE patients SET points = points + ? WHERE id=?", (POINTS["dose"], med["patient_id"]))
+    return True
+
+
+UNDO_MINUTES = 10
+
+
+def undo_dose(medication_id: int, slot: str, d: date | None = None) -> bool:
+    """Undo a dose marked by mistake, only within UNDO_MINUTES of marking it."""
+    d = d or clock.today()
+    row = db.q1("SELECT id, taken_at FROM doses WHERE medication_id=? AND date=? AND slot=?",
+                (medication_id, d.isoformat(), slot))
+    if not row or clock.parse(row["taken_at"]) < clock.now() - timedelta(minutes=UNDO_MINUTES):
+        return False
+    med = get_med(medication_id)
+    with db.tx() as c:
+        c.execute("DELETE FROM doses WHERE id=?", (row["id"],))
+        c.execute("UPDATE patients SET points = MAX(0, points - ?) WHERE id=?", (POINTS["dose"], med["patient_id"]))
     return True
 
 
@@ -152,6 +181,9 @@ def check_missed(patient_id: int):
         with db.tx() as c:
             c.execute("UPDATE alerts SET title=? WHERE patient_id=? AND kind='missed' AND resolved_at IS NULL",
                       (f"{wk['missed']} doses not marked as taken this week", patient_id))
+    else:
+        # The patient marked doses they'd taken but forgotten to tap: the alert no longer applies.
+        resolve_alerts(patient_id, ["missed"])
 
 
 def open_alerts(patient_id: int | None = None) -> list[dict]:

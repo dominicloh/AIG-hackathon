@@ -65,7 +65,8 @@ export interface Home {
   patient: { id: number; name: string; short_name: string; points: number };
   pharmacist: Pharmacist; unread: number; last_from_pharmacist: { kind: string; text: string; sender_name: string | null; sender_role: string | null } | null;
   checks_due: { medication_id: number; drug_name: string; reason: "new" | "retry" | "weekly" }[]; clinic: string;
-  now: string; date: string; timeline: TimelineEntry[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
+  now: string; date: string; timeline: TimelineEntry[];
+  yesterday_unmarked: { medication_id: number; drug_name: string; dose_amount: string; slot: string; slot_label: string; time: string; date: string }[]; due: TimelineEntry | null; next: TimelineEntry | null; all_done: boolean;
 }
 export interface Medication {
   id: number; patient_id: number; scan_id: number | null; drug_name: string; strength: string | null;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { get, Home as HomeData, PATIENT_ID, post, TimelineEntry } from "../../api";
 import { Check, Chat, Chevron, Pill, SlotIcon } from "../../components/Icons";
@@ -42,22 +42,42 @@ export default function Home() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
+  // The doses just marked, so the patient can undo a mistaken tap for a few seconds.
+  const [undo, setUndo] = useState<{ entries: { medication_id: number; slot: string }[]; date?: string } | null>(null);
   const nav = useNavigate();
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(t);
+  }, [undo]);
 
   usePoll(() => {
     get<HomeData>(`/api/patients/${PATIENT_ID}/home`).then((d) => { setData(d); setErr(null); }).catch((e) => setErr(e.message));
   }, 8000);
 
-  async function took(entries: TimelineEntry[]) {
+  async function took(entries: { medication_id: number; slot: string }[], date?: string) {
     setBusy(true);
     try {
-      for (const e of entries) await post(`/api/patients/${PATIENT_ID}/doses`, { medication_id: e.medication_id, slot: e.slot });
+      for (const e of entries) await post(`/api/patients/${PATIENT_ID}/doses`, { medication_id: e.medication_id, slot: e.slot, date });
       setData(await get<HomeData>(`/api/patients/${PATIENT_ID}/home`));
-      show(`Well done! +${2 * entries.length} points`);
+      setUndo({ entries, date });
     } catch (x) {
       show((x as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function undoTook() {
+    if (!undo) return;
+    const u = undo;
+    setUndo(null);
+    try {
+      for (const e of u.entries) await post(`/api/patients/${PATIENT_ID}/doses/undo`, { medication_id: e.medication_id, slot: e.slot, date: u.date });
+      setData(await get<HomeData>(`/api/patients/${PATIENT_ID}/home`));
+      show("Undone");
+    } catch (x) {
+      show((x as Error).message);
     }
   }
 
@@ -77,6 +97,19 @@ export default function Home() {
           </span>
           <Chevron />
         </Link>
+      )}
+
+      {data && data.yesterday_unmarked.length > 0 && (
+        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="t" style={{ fontSize: 17 }}>Did you take these yesterday?</div>
+          {data.yesterday_unmarked.map((y) => (
+            <div key={`${y.medication_id}-${y.slot}`} className="row">
+              <SlotIcon slot={y.slot} size={24} color={y.slot === "night" ? "#4F46E5" : undefined} />
+              <span className="grow"><b>{y.drug_name}</b><div className="s" style={{ marginTop: 0 }}>{y.slot_label}, {time12(y.time)} · not marked</div></span>
+              <button className="status mark" disabled={busy} onClick={() => took([y], y.date)}>I took it</button>
+            </div>
+          ))}
+        </div>
       )}
 
       {groups.length > 0 && <div className="section-title">Today <small>{groups.filter((g) => g.state === "taken").length} of {groups.length} done</small></div>}
@@ -104,6 +137,12 @@ export default function Home() {
         </Link>
       )}
       <Nav unread={data?.unread} />
+      {undo && (
+        <div className="undo-bar" role="status">
+          <Check size={22} /> Marked as taken · +{2 * undo.entries.length} points
+          <button onClick={undoTook}>Undo</button>
+        </div>
+      )}
       {toast}
     </Screen>
   );
@@ -121,6 +160,8 @@ function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: Ti
         </div>
         {g.state === "due" ? (
           <button className="status due" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "due"))}>Take now</button>
+        ) : g.entries.some((e) => e.status === "missed") ? (
+          <button className="status mark" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "missed"))}>I took it earlier</button>
         ) : (
           <span className={`status ${g.state === "mixed" ? "upcoming" : g.state}`}>
             {g.state === "taken" && <Check size={16} />}
@@ -154,6 +195,29 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
     );
   }
   const g = groups.find((x) => x.state === "due") ?? groups.find((x) => x.state === "upcoming" || x.state === "mixed");
+  const unmarked = !g ? groups.find((x) => x.entries.some((e) => e.status === "missed")) : undefined;
+  if (!g && unmarked) {
+    const todo = unmarked.entries.filter((e) => e.status === "missed");
+    return (
+      <section className="hero">
+        <div className="row between">
+          <div className="kicker">Not marked yet · {time12(unmarked.time)}</div>
+          <span className="hero-icon" style={{ width: 46, height: 46 }}><SlotIcon slot={unmarked.slot} size={26} color={unmarked.slot === "night" ? "#fff" : "#FFC857"} /></span>
+        </div>
+        <h2>Did you take your {SLOT_WORD[unmarked.slot]} medicine?</h2>
+        {todo.map((e) => (
+          <div key={e.medication_id} className="hero-med">
+            <Pill size={36} />
+            <div className="grow"><div style={{ fontWeight: 700, fontSize: 17 }}>{e.drug_name} {e.strength}</div><div className="sub">{e.dose_amount}</div></div>
+          </div>
+        ))}
+        <button className="btn white" disabled={busy} onClick={() => onTook(todo)}>
+          <Check size={26} color="#111" /> Yes, I took it
+        </button>
+        <p className="sub">Missed it, or not sure what to do now? Ask your care team.</p>
+      </section>
+    );
+  }
   if (!g) {
     return (
       <section className="hero">

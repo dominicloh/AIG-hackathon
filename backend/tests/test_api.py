@@ -103,3 +103,32 @@ def test_quick_check_due_and_doctor_review(client):
     assert d["alerts"][0]["kind"] == "escalated"
     client.post("/api/staff/patients/1/reply", json={"text": "Seen, please come in.", "staff_id": 3})
     assert not [a for a in client.get("/api/staff/patients/1").json()["alerts"] if a["kind"] == "escalated"]
+
+
+def test_mark_earlier_dose_and_undo(client):
+    # Mary's night dose: after midnight-ish of the next day it becomes "not marked"; mark it earlier, then undo.
+    client.post("/api/demo/set-time?hour=23&minute=55")
+    home = client.get("/api/patients/1/home").json()
+    night = next(e for e in home["timeline"] if e["slot"] == "night")
+    assert night["status"] == "missed"
+    pts = home["patient"]["points"]
+    r = client.post("/api/patients/1/doses", json={"medication_id": night["medication_id"], "slot": "night"}).json()
+    assert next(e for e in r["timeline"] if e["slot"] == "night")["status"] == "taken"
+    r = client.post("/api/patients/1/doses/undo", json={"medication_id": night["medication_id"], "slot": "night"})
+    assert r.status_code == 200
+    assert client.get("/api/patients/1/home").json()["patient"]["points"] == pts
+    # too late to undo after 10 minutes
+    client.post("/api/patients/1/doses", json={"medication_id": night["medication_id"], "slot": "night"})
+    client.post("/api/demo/advance?minutes=15")
+    assert client.post("/api/patients/1/doses/undo", json={"medication_id": night["medication_id"], "slot": "night"}).status_code == 400
+
+
+def test_missed_alert_clears_when_doses_marked(client):
+    client.post("/api/demo/set-time?hour=23&minute=55")
+    client.post("/api/demo/advance?minutes=10")          # just past midnight: last night now counts
+    assert any(a["kind"] == "missed" for a in client.get("/api/staff/patients/1").json()["alerts"])
+    y = client.get("/api/patients/1/home").json()["yesterday_unmarked"]
+    assert y and y[0]["slot"] == "night"
+    client.post("/api/patients/1/doses", json={"medication_id": y[0]["medication_id"], "slot": "night", "date": y[0]["date"]})
+    assert not any(a["kind"] == "missed" for a in client.get("/api/staff/patients/1").json()["alerts"])
+    assert client.get("/api/patients/1/home").json()["yesterday_unmarked"] == []

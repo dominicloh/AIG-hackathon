@@ -293,7 +293,7 @@ textarea.input:focus, input.input:focus { border-color: var(--c); }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 200, 87, 0.55); } 50% { box-shadow: 0 0 0 8px rgba(255, 200, 87, 0); } }
 /* every screen's blocks slide up one after another when it opens */
-.screen > :not(.nav):not(.toast):not(.sheet-bg):not(.sticky-bottom) { animation: rise 0.45s var(--ease) both; }
+.screen > :not(.nav):not(.toast):not(.undo-bar):not(.sheet-bg):not(.sticky-bottom) { animation: rise 0.45s var(--ease) both; }
 .screen > :nth-child(2) { animation-delay: 0.04s; }
 .screen > :nth-child(3) { animation-delay: 0.08s; }
 .screen > :nth-child(4) { animation-delay: 0.12s; }
@@ -312,6 +312,9 @@ textarea.input:focus, input.input:focus { border-color: var(--c); }
 .sheet-bg { animation: fade 0.2s both; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .toast { animation: toast-in 0.3s var(--ease) both; }
+.undo-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 110px; width: calc(100% - 40px); max-width: 440px; background: var(--ink); color: #fff; border-radius: 20px; padding: 10px 10px 10px 20px; display: flex; align-items: center; gap: 12px; z-index: 50; font-weight: 700; animation: toast-in 0.3s var(--ease) both; box-shadow: var(--shadow-lg); }
+.undo-bar button { margin-left: auto; height: 44px; padding: 0 18px; border-radius: 14px; background: rgba(255,255,255,0.14); color: #fff; font-weight: 800; }
+.status.mark { background: #fff; color: var(--navy, #17315C); border: 2px solid currentColor; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

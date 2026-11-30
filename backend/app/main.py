@@ -181,6 +181,20 @@ def checks_due(pid: int) -> list[dict]:
 class DoseBody(BaseModel):
     medication_id: int
     slot: str
+    date: str | None = None   # today (default) or yesterday, for a dose taken but not marked
+
+
+def _dose_date(body: DoseBody):
+    if not body.date:
+        return None
+    from datetime import date as _date
+    try:
+        d = _date.fromisoformat(body.date)
+    except ValueError:
+        raise HTTPException(400, "bad date")
+    if not (clock.today() - timedelta(days=1) <= d <= clock.today()):
+        raise HTTPException(400, "Only today's or yesterday's doses can be marked")
+    return d
 
 
 @app.post("/api/patients/{pid}/doses")
@@ -188,8 +202,20 @@ def take(pid: int, body: DoseBody):
     med = care.get_med(body.medication_id)
     if not med or med["patient_id"] != pid:
         raise HTTPException(404, "medicine not found")
-    if not care.take_dose(body.medication_id, body.slot):
+    if not care.take_dose(body.medication_id, body.slot, _dose_date(body)):
         raise HTTPException(400, "no dose at that time")
+    care.check_missed(pid)
+    return care.today_view(pid)
+
+
+@app.post("/api/patients/{pid}/doses/undo")
+def untake(pid: int, body: DoseBody):
+    med = care.get_med(body.medication_id)
+    if not med or med["patient_id"] != pid:
+        raise HTTPException(404, "medicine not found")
+    if not care.undo_dose(body.medication_id, body.slot, _dose_date(body)):
+        raise HTTPException(400, "This can only be undone for a few minutes after marking it")
+    care.check_missed(pid)
     return care.today_view(pid)
 
 

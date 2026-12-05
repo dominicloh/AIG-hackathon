@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { get, Home as HomeData, PATIENT_ID, post, TimelineEntry } from "../../api";
 import { Check, Chat, Chevron, Globe, Pill, SlotIcon } from "../../components/Icons";
 import { LogoHeader, Nav, Screen, usePoll, useToast } from "../../components/Layout";
-import { langName, LANGS, prefLang, setPrefLang } from "../../lang";
+import { langName, LANGS, setPrefLang, useLang } from "../../lang";
 import { time12 } from "../../util";
 
 const SLOT_WORD: Record<string, string> = { morning: "morning", noon: "afternoon", evening: "evening", night: "bedtime" };
@@ -42,7 +42,7 @@ export default function Home() {
   const [data, setData] = useState<HomeData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [lang, setLang] = useState(prefLang);
+  const [lang, t] = useLang();
   const [langOpen, setLangOpen] = useState(false);
   const { toast, show } = useToast();
   // The doses just marked, so the patient can undo a mistaken tap for a few seconds.
@@ -89,12 +89,12 @@ export default function Home() {
     <Screen theme="navy" nav>
       <LogoHeader title="Dosely" points={data?.patient.points} unread={data?.unread} />
       {err && <div className="error">Can't reach Dosely right now. {err}</div>}
-      {data && <DoseHero data={data} groups={groups} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
+      {data && <DoseHero data={data} groups={groups} busy={busy} onTook={took} onScan={() => nav("/scan")} t={t} />}
 
       <button className="card tap lang-row" onClick={() => setLangOpen(true)}>
         <span className="icon-circle" style={{ background: "#EAF1FF", color: "#1E4E8C" }}><Globe size={24} /></span>
         <span className="grow">
-          <div className="s" style={{ marginTop: 0 }}>Explain my medicine in</div>
+          <div className="s" style={{ marginTop: 0 }}>{t("Explain my medicine in")}</div>
           <div className="t" lang={lang}>{langName(lang)}</div>
         </span>
         <Chevron />
@@ -102,11 +102,11 @@ export default function Home() {
       {langOpen && (
         <div className="sheet-bg" onClick={() => setLangOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>Explain my medicine in</h3>
-            <p className="s" style={{ marginTop: -4 }}>English stays one tap away. You can change this any time.</p>
+            <h3>{t("Explain my medicine in")}</h3>
+            <p className="s" style={{ marginTop: -4 }}>{t("English stays one tap away. You can change this any time.")}</p>
             {LANGS.map(([k, name, en]) => (
               <button key={k} lang={k} className={`opt ${lang === k ? "on" : ""}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
-                onClick={() => { setPrefLang(k); setLang(k); setLangOpen(false); }}>
+                onClick={() => { setPrefLang(k); setLangOpen(false); }}>
                 <span>{name}</span>{k !== "en" && <span style={{ fontWeight: 600, opacity: 0.7, fontSize: 15 }}>{en}</span>}
               </button>
             ))}
@@ -138,10 +138,10 @@ export default function Home() {
         </div>
       )}
 
-      {groups.length > 0 && <div className="section-title">Today <small>{groups.filter((g) => g.state === "taken").length} of {groups.length} done</small></div>}
+      {groups.length > 0 && <div className="section-title">{t("Today")} <small>{groups.filter((g) => g.state === "taken").length} of {groups.length} done</small></div>}
       {groups.length > 0 && (
         <div className="stagger" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {groups.map((g) => <SlotCard key={g.slot} g={g} busy={busy} onTook={took} />)}
+          {groups.map((g) => <SlotCard key={g.slot} g={g} busy={busy} onTook={took} t={t} />)}
         </div>
       )}
 
@@ -152,11 +152,11 @@ export default function Home() {
             {data.unread > 0 && <span className="count">{data.unread}</span>}
           </span>
           <span className="grow">
-            <div className="t">Ask my care team</div>
+            <div className="t">{t("Ask my care team")}</div>
             <div className="s">
               {data.unread > 0 && data.last_from_pharmacist
                 ? `${data.last_from_pharmacist.sender_name ?? "Your care team"} sent ${data.last_from_pharmacist.kind === "checkin" ? "a check-in" : "a message"}`
-                : data.pharmacist.open ? "Your care team is online now" : "Leave a message, any time"}
+                : t(data.pharmacist.open ? "Your care team is online now" : "Leave a message, any time")}
             </div>
           </span>
           <Chevron />
@@ -174,8 +174,8 @@ export default function Home() {
   );
 }
 
-function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: TimelineEntry[]) => void }) {
-  const label = { taken: "Done", missed: "Not marked", due: "Take now", upcoming: "Later", mixed: "Partly done" }[g.state];
+function SlotCard({ g, busy, onTook, t }: { g: Group; busy: boolean; onTook: (e: TimelineEntry[]) => void; t: (s: string) => string }) {
+  const label = t({ taken: "Done", missed: "Not marked", due: "Take now", upcoming: "Later", mixed: "Partly done" }[g.state]);
   return (
     <div className={`slot-card slot-${g.slot} ${g.state === "due" ? "now" : ""} ${g.state === "taken" ? "past" : ""}`}>
       <div className="slot-head">
@@ -185,7 +185,7 @@ function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: Ti
           <div className="time">{time12(g.time)}</div>
         </div>
         {g.state === "due" ? (
-          <button className="status due" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "due"))}>Take now</button>
+          <button className="status due" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "due"))}>{t("Take now")}</button>
         ) : g.entries.some((e) => e.status === "missed") ? (
           <button className="status mark" disabled={busy} onClick={() => onTook(g.entries.filter((e) => e.status === "missed"))}>I took it earlier</button>
         ) : (
@@ -207,16 +207,16 @@ function SlotCard({ g, busy, onTook }: { g: Group; busy: boolean; onTook: (e: Ti
   );
 }
 
-function DoseHero({ data, groups, busy, onTook, onScan }: {
-  data: HomeData; groups: Group[]; busy: boolean; onTook: (e: TimelineEntry[]) => void; onScan: () => void;
+function DoseHero({ data, groups, busy, onTook, onScan, t }: {
+  data: HomeData; groups: Group[]; busy: boolean; onTook: (e: TimelineEntry[]) => void; onScan: () => void; t: (s: string) => string;
 }) {
   if (!data.timeline.length) {
     return (
       <section className="hero">
-        <div className="kicker">Get started</div>
-        <h2>Scan your first medicine label</h2>
-        <p className="sub">We'll read it with you and explain it simply.</p>
-        <button className="btn white" onClick={onScan}>Scan a label</button>
+        <div className="kicker">{t("Get started")}</div>
+        <h2>{t("Scan your first medicine label")}</h2>
+        <p className="sub">{t("We'll read it with you and explain it simply.")}</p>
+        <button className="btn white" onClick={onScan}>{t("Scan a label")}</button>
       </section>
     );
   }
@@ -247,9 +247,9 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
   if (!g) {
     return (
       <section className="hero">
-        <div className="kicker">All done today</div>
+        <div className="kicker">{t("All done today")}</div>
         <div className="row">
-          <h2 className="grow">You've taken today's medicine</h2>
+          <h2 className="grow">{t("You've taken today's medicine")}</h2>
           <span className="hero-icon"><Check size={34} color="#22A06B" /></span>
         </div>
         <p className="sub">{data.encouragement}</p>
@@ -262,7 +262,7 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
   return (
     <section className="hero">
       <div className="row between">
-        <div className="kicker">{isDue ? "Due now" : "Next dose"}</div>
+        <div className="kicker">{t(isDue ? "Due now" : "Next dose")}</div>
         <span className="hero-icon" style={{ width: 46, height: 46 }}><SlotIcon slot={g.slot} size={26} color={g.slot === "night" ? "#fff" : "#FFC857"} /></span>
       </div>
       <div className="when">
@@ -282,7 +282,7 @@ function DoseHero({ data, groups, busy, onTook, onScan }: {
       ))}
       {isDue && todo.length > 0 && (
         <button className="btn white" disabled={busy} onClick={() => onTook(todo)}>
-          <Check size={26} color="#111" /> {todo.length > 1 ? "I took them" : "I took it"}
+          <Check size={26} color="#111" /> {t(todo.length > 1 ? "I took them" : "I took it")}
         </button>
       )}
     </section>

@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Back, Bell, Camera, Chat, HomeIcon, Star } from "./Icons";
+import { useLang } from "../lang";
 
 export type Theme = "navy" | "azure" | "purple" | "teal" | "slate" | "gold";
 
@@ -55,23 +56,24 @@ export function LogoHeader({ title, points, unread, staff }: { title: string; po
 
 export function Nav({ unread = 0 }: { unread?: number }) {
   const { pathname } = useLocation();
+  const [, t] = useLang();
   const on = (p: string) => (pathname === p ? "active" : "");
   return (
     <nav className="nav theme-navy">
       <Link to="/" className={on("/")}>
         <HomeIcon filled={pathname === "/"} color={pathname === "/" ? "#111" : "#6B6B72"} />
-        Home
+        {t("Home")}
       </Link>
       <Link to="/scan" className={on("/scan")} aria-label="Scan a label">
         <span className="scan-btn"><Camera /></span>
-        <b style={{ color: "#111" }}>Scan</b>
+        <b style={{ color: "#111" }}>{t("Scan")}</b>
       </Link>
       <Link to="/messages" className={on("/messages")}>
         <span style={{ position: "relative" }}>
           <Chat size={28} color={pathname === "/messages" ? "#111" : "#6B6B72"} />
           {!!unread && <span className="count">{unread}</span>}
         </span>
-        Care team
+        {t("Care team")}
       </Link>
     </nav>
   );

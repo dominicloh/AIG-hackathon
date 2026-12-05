@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { get, Home as HomeData, PATIENT_ID, post, TimelineEntry } from "../../api";
-import { Check, Chat, Chevron, Pill, SlotIcon } from "../../components/Icons";
+import { Check, Chat, Chevron, Globe, Pill, SlotIcon } from "../../components/Icons";
 import { LogoHeader, Nav, Screen, usePoll, useToast } from "../../components/Layout";
+import { langName, LANGS, prefLang, setPrefLang } from "../../lang";
 import { time12 } from "../../util";
 
 const SLOT_WORD: Record<string, string> = { morning: "morning", noon: "afternoon", evening: "evening", night: "bedtime" };
@@ -41,6 +42,8 @@ export default function Home() {
   const [data, setData] = useState<HomeData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [lang, setLang] = useState(prefLang);
+  const [langOpen, setLangOpen] = useState(false);
   const { toast, show } = useToast();
   // The doses just marked, so the patient can undo a mistaken tap for a few seconds.
   const [undo, setUndo] = useState<{ entries: { medication_id: number; slot: string }[]; date?: string } | null>(null);
@@ -87,6 +90,29 @@ export default function Home() {
       <LogoHeader title="Dosely" points={data?.patient.points} unread={data?.unread} />
       {err && <div className="error">Can't reach Dosely right now. {err}</div>}
       {data && <DoseHero data={data} groups={groups} busy={busy} onTook={took} onScan={() => nav("/scan")} />}
+
+      <button className="card tap lang-row" onClick={() => setLangOpen(true)}>
+        <span className="icon-circle" style={{ background: "#EAF1FF", color: "#1E4E8C" }}><Globe size={24} /></span>
+        <span className="grow">
+          <div className="s" style={{ marginTop: 0 }}>Explain my medicine in</div>
+          <div className="t" lang={lang}>{langName(lang)}</div>
+        </span>
+        <Chevron />
+      </button>
+      {langOpen && (
+        <div className="sheet-bg" onClick={() => setLangOpen(false)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Explain my medicine in</h3>
+            <p className="s" style={{ marginTop: -4 }}>English stays one tap away. You can change this any time.</p>
+            {LANGS.map(([k, name, en]) => (
+              <button key={k} lang={k} className={`opt ${lang === k ? "on" : ""}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
+                onClick={() => { setPrefLang(k); setLang(k); setLangOpen(false); }}>
+                <span>{name}</span>{k !== "en" && <span style={{ fontWeight: 600, opacity: 0.7, fontSize: 15 }}>{en}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {data && data.checks_due.length > 0 && (
         <Link to={`/med/${data.checks_due[0].medication_id}/check`} className="card tap" style={{ outline: "2.5px solid #5B3FD0" }}>

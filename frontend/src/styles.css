@@ -318,3 +318,6 @@ textarea.input:focus, input.input:focus { border-color: var(--c); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.lang-row { width: 100%; text-align: left; display: flex; align-items: center; gap: 14px; }
+.lang-row .t { font-size: 18px; }

@@ -4,11 +4,10 @@ import { Explain, get, Medication, url } from "../../api";
 import { CHOICES, Key } from "../../choices";
 import { Bell, Pill, SlotIcon, Speaker } from "../../components/Icons";
 import { BackHeader, Screen } from "../../components/Layout";
+import { LANGS, prefLang } from "../../lang";
 import { speak, time12 } from "../../util";
 
-const LANGS = [["en", "English"], ["zh", "中文"], ["ms", "Melayu"], ["ta", "தமிழ்"]];
-
-/** Step 3: explain the confirmed medicine simply, read aloud, in 4 languages. */
+/** Step 3: explain the confirmed medicine simply, read aloud, in the patient's own language (English one tap away). */
 export default function Medicine() {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -16,7 +15,11 @@ export default function Medicine() {
   const nav = useNavigate();
   const [med, setMed] = useState<Medication | null>(null);
   const [ex, setEx] = useState<Explain | null>(null);
-  const [lang, setLang] = useState(() => localStorage.getItem("dosely.lang") || "en");
+  const pref = prefLang();
+  const [lang, setLang] = useState(pref);
+  const [moreLangs, setMoreLangs] = useState(false);
+  // Her language first, then English. The other languages stay one tap away under "More".
+  const shown = moreLangs ? LANGS : LANGS.filter(([k]) => k === pref || k === "en").sort(([a]) => (a === pref ? -1 : 1));
   const [remind, setRemind] = useState(() => localStorage.getItem(`dosely.remind.${id}`) !== "off");
   // Editing and removing: changes are staged, then confirmed, and the care team is told.
   const [editOpen, setEditOpen] = useState(false);
@@ -46,7 +49,6 @@ export default function Medicine() {
 
   useEffect(() => { get<Medication>(`/api/medications/${id}`).then(setMed); }, [id]);
   useEffect(() => {
-    localStorage.setItem("dosely.lang", lang);
     get<Explain>(`/api/medications/${id}/explain?lang=${lang}`).then(setEx);
   }, [id, lang]);
 
@@ -62,10 +64,11 @@ export default function Medicine() {
   return (
     <Screen theme="azure">
       <BackHeader caption={flow ? "Step 3 of 4 · Learn" : "Your medicine"} title={med?.drug_name ?? "Your medicine"} to={flow ? undefined : "/"} />
-      <div className="pills" role="tablist">
-        {LANGS.map(([k, label]) => (
+      <div className="pills" role="tablist" style={{ gridTemplateColumns: moreLangs ? "repeat(4, 1fr)" : `repeat(${shown.length}, 1fr) auto` }}>
+        {shown.map(([k, label]) => (
           <button key={k} className={`pill ${lang === k ? "on" : ""}`} onClick={() => setLang(k)} lang={k} aria-pressed={lang === k}>{label}</button>
         ))}
+        {!moreLangs && <button className="pill" style={{ padding: "0 16px" }} onClick={() => setMoreLangs(true)} aria-label="More languages">More</button>}
       </div>
 
       <section className="hero">

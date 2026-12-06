@@ -7,6 +7,7 @@ import { sgTime } from "../../util";
 
 const KIND_LABEL: Record<string, string> = {
   changed: "Patient change",
+  added: "Added at home",
   escalated: "Doctor review",
   unwell: "Feels unwell", question: "Question", quickcheck: "Quick check", missed: "Missed doses", label: "Label", checkin: "Check-in",
 };

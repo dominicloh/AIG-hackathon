@@ -7,7 +7,8 @@ import { canListen, listen } from "../../util";
 
 /** Step 4: teach-back. One question at a time: tap an answer, see straight away if it was right
  *  (green) or wrong (red, with the right answer shown in green), then Continue.
- *  Wrong or unsure answers are sent to the pharmacist when the check is finished. */
+ *  The app shows the right answer straight away. The care team is only told if the patient is still
+ *  wrong on a later check of the same medicine. */
 export default function QuickCheck() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -17,7 +18,7 @@ export default function QuickCheck() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<QResult | null>(null);
   const [results, setResults] = useState<QResult[]>([]);
-  const [finished, setFinished] = useState<{ passed: boolean } | null>(null);
+  const [finished, setFinished] = useState<{ passed: boolean; told: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState<string | null>(null);
@@ -53,10 +54,10 @@ export default function QuickCheck() {
     }
     setBusy(true);
     try {
-      // Save the whole check; this is what tells the pharmacist about wrong or unsure answers.
-      const r = await post<{ passed: boolean; results: QResult[] }>(`/api/medications/${id}/quickcheck`, { answers });
+      // Save the whole check; the care team is told only if this medicine was already checked before.
+      const r = await post<{ passed: boolean; results: QResult[]; care_team_told: boolean }>(`/api/medications/${id}/quickcheck`, { answers });
       setResults(r.results);
-      setFinished({ passed: r.passed });
+      setFinished({ passed: r.passed, told: r.care_team_told });
     } finally {
       setBusy(false);
     }
@@ -73,7 +74,7 @@ export default function QuickCheck() {
     }, () => setListening(false));
   }
 
-  if (finished) return <Summary med={med} qs={qs} results={results} passed={finished.passed} onDone={() => nav("/")} />;
+  if (finished) return <Summary med={med} qs={qs} results={results} passed={finished.passed} told={finished.told} onDone={() => nav("/")} />;
 
   const done = i + (feedback ? 1 : 0);
   return (
@@ -170,7 +171,7 @@ function matchSpoken(text: string, q: Question | undefined): string | null {
   return null;
 }
 
-function Summary({ med, qs, results, passed, onDone }: { med: Medication | null; qs: Question[]; results: QResult[]; passed: boolean; onDone: () => void }) {
+function Summary({ med, qs, results, passed, told, onDone }: { med: Medication | null; qs: Question[]; results: QResult[]; passed: boolean; told: boolean; onDone: () => void }) {
   const right = results.filter((r) => r.result === "correct").length;
   return (
     <Screen theme="purple">
@@ -180,7 +181,7 @@ function Summary({ med, qs, results, passed, onDone }: { med: Medication | null;
           {passed ? <Check size={76} color="#22A06B" /> : <span className="big" style={{ fontSize: 56 }}>{right}/{results.length}</span>}
         </div>
         <h2>{passed ? `You know how to take ${med?.drug_name ?? "it"}` : "Thanks for checking"}</h2>
-        <p className="sub">{passed ? "Your care team can see you did the check." : "Your care team has been told, and may message you to explain."}</p>
+        <p className="sub">{passed ? "Your care team can see you did the check." : told ? "Your care team has been told, and may message you to explain." : "Have a look at the right answers below, then try again from your home screen."}</p>
         <span className="chip" style={{ color: "#111" }}><Star /> +10 points</span>
       </section>
 

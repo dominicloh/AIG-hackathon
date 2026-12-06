@@ -15,15 +15,15 @@ def test_full_loop(client, label_jpeg):
     # 3 explain
     assert "bedtime" in client.get(f"/api/medications/{med_id}/explain").json()["instruction"]
 
-    # 4 quick check, wrong answer -> alert
+    # 4 quick check, first wrong answer -> corrected in the app, no alert yet
     qs = client.get(f"/api/medications/{med_id}/quickcheck").json()["questions"]
     assert qs[0]["id"] == "when"
     r = client.post(f"/api/medications/{med_id}/quickcheck", json={"answers": {"when": "morning", "how_much": "1 tablet"}})
-    assert r.json()["passed"] is False
+    assert r.json()["passed"] is False and r.json()["care_team_told"] is False
 
     dash = client.get("/api/staff/dashboard").json()
     mary = next(x for x in dash["attention"] if x["id"] == 1)
-    assert mary["alert_count"] >= 2
+    assert mary["alert_count"] >= 1                  # the unclear-label alert
 
     # 5 patient asks, pharmacist replies, alerts clear
     r = client.post("/api/patients/1/messages", data={"text": "Can I take this with food?", "topic": "how_to_take"})
@@ -166,3 +166,29 @@ def test_points_mark_milestones(client):
     assert m["next"]["name"] == "Steady habit" and m["to_next"] == 10
     r = client.get("/api/patients/1/rewards").json()
     assert "milestones" in r and "next_reward_at" not in r
+
+
+def test_first_wrong_quick_check_is_corrected_in_app_and_repeat_alerts_care_team(client, label_jpeg):
+    sid = client.post("/api/patients/1/scan", files={"image": ("l.jpg", label_jpeg, "image/jpeg")}).json()["scan_id"]
+    mid = client.post(f"/api/scans/{sid}/confirm", json={"drug_name": "Testolol", "strength": "5 mg", "dose_amount": "1 tablet",
+                      "route": "by mouth", "frequency": "once a day", "timing": "before bedtime"}).json()["medication_id"]
+    qc = lambda: [a for a in client.get("/api/staff/patients/1").json()["alerts"] if a["kind"] == "quickcheck"]
+    before = len(qc())
+    r = client.post(f"/api/medications/{mid}/quickcheck", json={"answers": {"when": "morning", "how_much": "1 tablet"}}).json()
+    assert r["passed"] is False and r["care_team_told"] is False
+    assert len(qc()) == before                      # first mistake: the app shows the right answer, no alert
+    r = client.post(f"/api/medications/{mid}/quickcheck", json={"answers": {"when": "morning", "how_much": "1 tablet"}}).json()
+    assert r["care_team_told"] is True
+    assert len(qc()) == before + 1                  # still wrong on a later check: the care team is told
+
+
+def test_medicine_added_at_home_is_flagged_once(client, label_jpeg):
+    def add():
+        sid = client.post("/api/patients/1/scan", files={"image": ("l.jpg", label_jpeg, "image/jpeg")}).json()["scan_id"]
+        return client.post(f"/api/scans/{sid}/confirm", json={"drug_name": "Newpril", "strength": "10 mg", "dose_amount": "1 tablet",
+                           "route": "by mouth", "frequency": "once a day", "timing": "in the morning"}).json()
+    added = lambda: [a for a in client.get("/api/staff/patients/1").json()["alerts"] if a["kind"] == "added"]
+    add()
+    assert len(added()) == 1 and "prescribed" in added()[0]["detail"]
+    add()                                            # scanning the same medicine again does not flag it twice
+    assert len(added()) == 1

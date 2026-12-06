@@ -8,7 +8,7 @@ from .pipeline.validate import SLOTS, SLOT_ORDER
 POINTS = {"scan": 10, "quickcheck": 10, "ask": 5, "dose": 2}
 
 # Lower number = more urgent. The dashboard sorts by this.
-PRIORITY = {"unwell": 1, "escalated": 1, "question": 2, "quickcheck": 2, "missed": 2, "checkin": 2, "label": 3, "changed": 3}
+PRIORITY = {"unwell": 1, "escalated": 1, "question": 2, "quickcheck": 2, "missed": 2, "checkin": 2, "label": 3, "changed": 3, "added": 3}
 
 
 # ---------- schedule ----------

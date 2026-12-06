@@ -54,13 +54,13 @@ AND = {"en": " and ", "zh": "和", "ms": " dan ", "ta": " மற்றும் 
 
 LINES = {
     "en": {"take": "Take {dose} {when}.", "food_with": "Take it with food.", "food_empty": "Take it on an empty stomach.",
-           "ask": "Not sure? Ask your care team."},
+           "ask": "Questions about side effects or other medicines? Ask your care team."},
     "zh": {"take": "每次服用{dose}，{when}服用。", "food_with": "请与食物一起服用。", "food_empty": "请空腹服用。",
-           "ask": "不确定吗？请问您的医护团队。"},
+           "ask": "对副作用或其他药物有疑问？请问您的医护团队。"},
     "ms": {"take": "Ambil {dose} {when}.", "food_with": "Ambil bersama makanan.", "food_empty": "Ambil semasa perut kosong.",
-           "ask": "Tidak pasti? Tanya pasukan penjagaan anda."},
+           "ask": "Ada soalan tentang kesan sampingan atau ubat lain? Tanya pasukan penjagaan anda."},
     "ta": {"take": "{when} {dose} எடுத்துக்கொள்ளுங்கள்.", "food_with": "உணவுடன் எடுத்துக்கொள்ளுங்கள்.",
-           "food_empty": "வெறும் வயிற்றில் எடுத்துக்கொள்ளுங்கள்.", "ask": "சந்தேகமா? உங்கள் பராமரிப்புக் குழுவிடம் கேளுங்கள்."},
+           "food_empty": "வெறும் வயிற்றில் எடுத்துக்கொள்ளுங்கள்.", "ask": "பக்கவிளைவுகள் அல்லது பிற மருந்துகள் பற்றி கேள்விகள் உள்ளதா? உங்கள் பராமரிப்புக் குழுவிடம் கேளுங்கள்."},
 }
 
 FORM_WORD = {

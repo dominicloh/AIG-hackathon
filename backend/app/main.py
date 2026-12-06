@@ -139,6 +139,10 @@ def confirm(scan_id: int, body: ConfirmBody):
                 (pid, scan_id, clock.iso(), start, body.drug_name, body.strength, body.dose_amount, body.route,
                  body.frequency, body.timing, body.with_food, json.dumps(slots), json.dumps(unclear)))
             med_id = cur.lastrowid
+    if not old:
+        care.create_alert(pid, "added", f"Added at home: {body.drug_name}",
+                          f"{body.drug_name} {body.strength or ''}".strip() + ": please check it was prescribed for this patient.",
+                          ref_id=med_id)
     if unclear:
         names = {"frequency": "how often", "dose_amount": "how much", "timing": "when", "strength": "strength",
                  "route": "how to take"}
@@ -337,19 +341,23 @@ def quickcheck_post(mid: int, body: QuickBody):
     qs = teachback.build(m)
     results = teachback.grade(qs, body.answers)
     passed = all(r["result"] == "correct" for r in results)
+    # The app shows the right answer straight away. The care team is only told if the patient is still
+    # wrong on a later check of the same medicine, so staff are not flooded with first-try mistakes.
+    earlier = db.q1("SELECT COUNT(*) n FROM quickchecks WHERE medication_id=?", (mid,))["n"]
     with db.tx() as c:
         cur = c.execute("INSERT INTO quickchecks (medication_id, created_at, results_json, passed) VALUES (?,?,?,?)",
                         (mid, clock.iso(), json.dumps(results), int(passed)))
         qc_id = cur.lastrowid
     care.add_points(m["patient_id"], "quickcheck")
-    if not passed:
+    care_team_told = not passed and earlier > 0
+    if care_team_told:
         missed = [r for r in results if r["result"] != "correct"]
         what = {"when": "when to take it", "how_much": "how much to take", "food": "food"}
         detail = "; ".join(f"{what.get(r['id'], r['id'])}: {'not sure' if r['result'] == 'unsure' else 'wrong answer'}"
                            for r in missed)
-        care.create_alert(m["patient_id"], "quickcheck", f"Quick check: unsure about {what.get(missed[0]['id'])}",
-                          f"{m['drug_name']}. {detail}", ref_id=qc_id)
-    return {"passed": passed, "results": results}
+        care.create_alert(m["patient_id"], "quickcheck", f"Quick check: still unsure about {what.get(missed[0]['id'])}",
+                          f"{m['drug_name']}. Still not right on a later check. {detail}", ref_id=qc_id)
+    return {"passed": passed, "results": results, "care_team_told": care_team_told}
 
 
 @app.get("/api/patients/{pid}/rewards")
